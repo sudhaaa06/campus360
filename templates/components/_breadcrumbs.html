@@ -1,0 +1,18 @@
+<nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+  <a href="{% url 'accounts:dashboard_redirect' %}" class="inline-flex items-center gap-1 font-medium hover:text-[#4F46E5] dark:hover:text-indigo-400">
+    <i data-lucide="home" class="h-3.5 w-3.5"></i>
+    <span>Workspace</span>
+  </a>
+  {% if parent_label %}
+    <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-400"></i>
+    {% if parent_url %}
+      <a href="{{ parent_url }}" class="font-medium hover:text-[#4F46E5] dark:hover:text-indigo-400">{{ parent_label }}</a>
+    {% else %}
+      <span>{{ parent_label }}</span>
+    {% endif %}
+  {% endif %}
+  {% if current_label %}
+    <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-400"></i>
+    <span class="font-semibold text-slate-800 dark:text-slate-200">{{ current_label }}</span>
+  {% endif %}
+</nav>

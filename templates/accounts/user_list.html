@@ -1,0 +1,129 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Institutional Users — Campus360{% endblock %}
+{% block page_title %}Institutional Account Management{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Institutional Users" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+        {{ total_active }} Active
+      </span>
+      <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
+        {{ total_inactive }} Deactivated
+      </span>
+    </div>
+    <a href="{% url 'accounts:user_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#4338CA]">
+      <i data-lucide="user-plus" class="h-4 w-4"></i>
+      Create Institutional Account
+    </a>
+  </div>
+
+  <form method="get" class="c360-card flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <div class="min-w-[200px] flex-1">
+      <label for="user-q" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Search Name or Email</label>
+      <input id="user-q" type="text" name="q" value="{{ search_query }}" placeholder="Search users..." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+    </div>
+    <div class="w-44">
+      <label for="user-role" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Role</label>
+      <select id="user-role" name="role" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <option value="">All Roles</option>
+        {% for val, lbl in role_choices %}
+          <option value="{{ val }}" {% if selected_role == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="w-36">
+      <label for="user-status" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Status</label>
+      <select id="user-status" name="status" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <option value="">All</option>
+        <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
+        <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Deactivated</option>
+      </select>
+    </div>
+    <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338CA]">Filter</button>
+    <a href="{% url 'accounts:user_list' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Reset</a>
+  </form>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <tr>
+            {% include "components/_sortable_th.html" with field="full_name" label="User" %}
+            {% include "components/_sortable_th.html" with field="role" label="Role" %}
+            {% include "components/_sortable_th.html" with field="is_active" label="Status" %}
+            {% include "components/_sortable_th.html" with field="last_login" label="Last Login" %}
+            <th class="pb-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
+          {% for account in users %}
+          <tr>
+            <td class="py-3.5 pr-4">
+              <div class="flex items-center gap-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xs font-bold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">
+                  {{ account.avatar_initials }}
+                </span>
+                <div>
+                  <p class="font-semibold text-slate-900 dark:text-white">{{ account.full_name }}</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">{{ account.email }}</p>
+                </div>
+              </div>
+            </td>
+            <td class="py-3.5 pr-4">
+              <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                {{ account.get_role_display }}
+              </span>
+            </td>
+            <td class="py-3.5 pr-4">
+              {% if account.is_active %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Active</span>
+              {% else %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">Deactivated</span>
+              {% endif %}
+            </td>
+            <td class="py-3.5 pr-4 text-xs text-slate-500 dark:text-slate-400">
+              {{ account.last_login|date:"M d, Y H:i"|default:"Never signed in" }}
+            </td>
+            <td class="py-3.5 text-right">
+              {% if account.pk != request.user.pk %}
+                {% if request.user.is_superuser or request.user.role == 'SUPER_ADMIN' or account.role != 'SUPER_ADMIN' %}
+                <form
+                  method="post"
+                  action="{% url 'accounts:user_toggle_active' account.pk %}"
+                  class="inline"
+                  data-confirm="{% if account.is_active %}Deactivate account for {{ account.email }}? They will be blocked from signing in.{% else %}Reactivate account for {{ account.email }}?{% endif %}"
+                  data-confirm-title="{% if account.is_active %}Deactivate Account{% else %}Activate Account{% endif %}"
+                >
+                  {% csrf_token %}
+                  <button
+                    type="submit"
+                    class="rounded-lg border px-3 py-1.5 text-xs font-semibold {% if account.is_active %}border-red-300 text-red-600 hover:bg-red-50 dark:border-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40{% else %}border-emerald-300 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-950/40{% endif %}"
+                  >
+                    {% if account.is_active %}Deactivate{% else %}Activate{% endif %}
+                  </button>
+                </form>
+                {% else %}
+                <span class="text-xs text-slate-400">Protected</span>
+                {% endif %}
+              {% else %}
+                <span class="text-xs text-slate-400">Current User</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="py-8 text-center text-slate-500">No users matched your filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "components/_pagination.html" %}
+  </div>
+</div>
+{% endblock %}

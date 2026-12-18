@@ -1,0 +1,46 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Request Attendance Correction — Campus360{% endblock %}
+{% block page_title %}Submit Attendance Correction Request{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'attendance:corrections' as corr_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Corrections" parent_url=corr_url current_label="New Request" %}
+{% endblock %}
+
+{% block content %}
+{% include "attendance/_nav.html" %}
+
+<div class="mx-auto max-w-lg">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+    <div class="rounded-xl bg-slate-50 p-4 text-xs dark:bg-slate-950">
+      <p class="font-bold text-sm">{{ record.student.register_number }} — {{ record.student.user.full_name }}</p>
+      <p class="mt-1 text-slate-500">{{ record.session.subject.code }} • {{ record.session.date }} Period {{ record.session.period_number }}</p>
+      <p class="mt-1">Current Status: <strong>{{ record.get_status_display }}</strong></p>
+    </div>
+    <form method="post" data-loading-form class="space-y-4">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-semibold">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="mt-1 text-xs text-red-600">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="flex justify-end gap-2">
+        <a href="{% url 'attendance:corrections' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700">Cancel</a>
+        <button type="submit" data-loading-text="Submitting..." class="rounded-xl bg-[#4F46E5] px-5 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+          <span data-btn-label>Submit Request</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  form select, form textarea { width: 100%; border-radius: 0.75rem; border: 1px solid #CBD5E1; padding: 0.5rem 0.75rem; font-size: 0.875rem; background: #fff; color: #0F172A; }
+  .dark form select, .dark form textarea { border-color: #334155; background: #020617; color: #F8FAFC; }
+</style>
+{% endblock %}

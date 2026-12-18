@@ -1,0 +1,13 @@
+<th class="pb-3 pr-4">
+  <a
+    href="?sort={{ field }}&dir={% if current_sort == field and current_dir == 'asc' %}desc{% else %}asc{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_role %}&role={{ selected_role|urlencode }}{% endif %}{% if selected_status %}&status={{ selected_status|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}"
+    class="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+  >
+    <span>{{ label }}</span>
+    {% if current_sort == field %}
+      <i data-lucide="{% if current_dir == 'asc' %}arrow-up{% else %}arrow-down{% endif %}" class="h-3 w-3 text-[#4F46E5]"></i>
+    {% else %}
+      <i data-lucide="chevrons-up-down" class="h-3 w-3 opacity-40"></i>
+    {% endif %}
+  </a>
+</th>

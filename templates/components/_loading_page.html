@@ -1,0 +1,122 @@
+<div
+  id="campus-loading-page"
+  role="status"
+  aria-live="polite"
+  aria-label="Loading Campus360 workspace"
+  data-force-show="{% if show_landing_loader %}true{% else %}false{% endif %}"
+  class="c360-loader-overlay"
+>
+  <!-- Architectural Blueprint Backdrop -->
+  <div class="c360-loader-grid" aria-hidden="true"></div>
+  <div class="c360-loader-glow" aria-hidden="true"></div>
+
+  <div class="relative z-10 flex w-full max-w-sm flex-col items-center px-6 text-center">
+    <!-- Orbital Emblem Stage -->
+    <div class="relative flex h-32 w-32 items-center justify-center">
+      <svg class="c360-orbit-slow absolute inset-0 h-full w-full" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+        <circle cx="64" cy="64" r="59" stroke="currentColor" stroke-width="1.25" stroke-dasharray="4 6" class="text-indigo-400/45 dark:text-indigo-400/35" />
+        <circle cx="64" cy="5" r="3.5" fill="#10B981" />
+      </svg>
+
+      <svg class="c360-orbit-fast absolute inset-2 h-28 w-28" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="c360RingGrad" x1="0" y1="0" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#4F46E5" />
+            <stop offset="60%" stop-color="#6366F1" />
+            <stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <circle cx="56" cy="56" r="51" stroke="url(#c360RingGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="210 120" />
+      </svg>
+
+      <div class="c360-crest-pulse relative flex h-16 w-16 items-center justify-center rounded-2xl border border-indigo-200/80 bg-white shadow-lg shadow-indigo-500/15 dark:border-indigo-500/30 dark:bg-slate-900 dark:shadow-indigo-950/50">
+        <svg class="h-10 w-10" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="c360LoaderLogoGrad" x1="8" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#4F46E5" />
+              <stop offset="100%" stop-color="#3B35D6" />
+            </linearGradient>
+          </defs>
+          <path d="M54.5 21.4A23.5 23.5 0 1 0 12.2 39.8Q22 41 29 45.2A13 13 0 1 1 44.2 22.4Q49.5 19.8 54.5 21.4Z" fill="url(#c360LoaderLogoGrad)" />
+          <path d="M12.2 41.8Q23 43.2 32 48.8L32 59L14.8 49.8Q11.4 47.8 12.2 41.8Z" fill="#3B35D6" />
+          <path d="M32 48.8Q41.5 42.4 53.6 38.6Q54.2 45.2 49.2 49.8L32 59Z" fill="#2E27B8" />
+          <circle cx="48.2" cy="29.8" r="6.8" fill="#00BFA5" />
+        </svg>
+      </div>
+    </div>
+
+    <p class="mt-4 font-display text-2xl font-extrabold tracking-tight text-[#0B1120] dark:text-white">
+      Campus<span class="text-[#3B35D6] dark:text-[#6366F1]">360</span>
+    </p>
+    <p class="mt-1 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
+      Smart Academic Operating System
+    </p>
+
+    <div class="mt-5 inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white/90 px-3.5 py-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+      <span class="h-2 w-2 rounded-full bg-[#10B981] c360-dot-pulse" aria-hidden="true"></span>
+      <span id="campus-loading-label" class="text-xs font-semibold text-slate-700 dark:text-slate-200">
+        Initializing workspace...
+      </span>
+    </div>
+
+    <div class="mt-4 h-1.5 w-64 overflow-hidden rounded-full bg-slate-200/90 dark:bg-slate-800/90">
+      <div class="c360-loader-bar h-full rounded-full bg-gradient-to-r from-[#4F46E5] via-[#6366F1] to-[#10B981]"></div>
+    </div>
+
+    <div class="mt-4 flex items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+      <span class="rounded-md bg-white/80 px-2 py-0.5 ring-1 ring-slate-200/80 dark:bg-slate-900/80 dark:ring-slate-800">Academics</span>
+      <span class="rounded-md bg-white/80 px-2 py-0.5 ring-1 ring-slate-200/80 dark:bg-slate-900/80 dark:ring-slate-800">Attendance</span>
+      <span class="rounded-md bg-white/80 px-2 py-0.5 ring-1 ring-slate-200/80 dark:bg-slate-900/80 dark:ring-slate-800">AI Assistant</span>
+    </div>
+
+    <button
+      id="campus-loading-skip"
+      type="button"
+      class="mt-5 rounded-lg border border-indigo-200 bg-white px-3 py-1 text-[11px] font-semibold text-[#4F46E5] shadow-sm hover:bg-indigo-50 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-slate-800"
+    >
+      Enter workspace →
+    </button>
+  </div>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById("campus-loading-page");
+    if (!el) return;
+    var forceShow = el.getAttribute("data-force-show") === "true";
+    var seen = false;
+    try {
+      seen = sessionStorage.getItem("c360_landing_seen") === "1";
+    } catch (_e) {}
+
+    function dismissNow() {
+      el.classList.add("c360-loader-hidden");
+    }
+
+    if (!forceShow && seen) {
+      el.style.display = "none";
+      dismissNow();
+      return;
+    }
+
+    try {
+      sessionStorage.setItem("c360_landing_seen", "1");
+    } catch (_e) {}
+
+    var skipBtn = document.getElementById("campus-loading-skip");
+    if (skipBtn) {
+      skipBtn.addEventListener("click", dismissNow);
+    }
+
+    function scheduleDismiss() {
+      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.setTimeout(dismissNow, reduced ? 80 : 750);
+    }
+
+    if (document.readyState === "interactive" || document.readyState === "complete") {
+      scheduleDismiss();
+    } else {
+      document.addEventListener("DOMContentLoaded", scheduleDismiss, { once: true });
+    }
+    window.setTimeout(dismissNow, 1800);
+  })();
+</script>

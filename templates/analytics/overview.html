@@ -1,0 +1,62 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Analytics — Campus360{% endblock %}
+{% block page_title %}Role-Scoped Institutional Analytics{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Analytics" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Visible Departments</p>
+      <p class="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white">{{ analytics_data.counts.departments }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Visible Courses &amp; Subjects</p>
+      <p class="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white">{{ analytics_data.counts.courses }} / {{ analytics_data.counts.subjects }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Visible Students</p>
+      <p class="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white">{{ analytics_data.counts.students }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Visible Faculty &amp; Sections</p>
+      <p class="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white">{{ analytics_data.counts.faculty }} / {{ analytics_data.counts.sections }}</p>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    {% include "components/_chart_card.html" with chart_spec=trend_chart_spec chart_id="analytics-trend-chart" %}
+    {% include "components/_chart_card.html" with chart_spec=dept_chart_spec chart_id="analytics-dept-chart" %}
+    {% include "components/_chart_card.html" with chart_spec=login_chart_spec chart_id="analytics-login-chart" %}
+  </div>
+
+  <!-- Phase 5 Smart Academic Analytics -->
+  <div class="grid gap-4 sm:grid-cols-3">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Assignment Completion</p>
+      <p class="mt-1.5 font-display text-2xl font-bold text-[#4F46E5]">{{ analytics_data.smart_academic.assignment_completion_pct }}%</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Academic Improvement Delta</p>
+      <p class="mt-1.5 font-display text-2xl font-bold {% if analytics_data.smart_academic.improvement_delta > 0 %}text-emerald-600{% elif analytics_data.smart_academic.improvement_delta < 0 %}text-red-600{% else %}text-slate-700 dark:text-slate-200{% endif %}">
+        {% if analytics_data.smart_academic.improvement_delta > 0 %}+{% endif %}{{ analytics_data.smart_academic.improvement_delta }}%
+        <span class="ml-1 text-xs font-semibold">({{ analytics_data.smart_academic.improvement_status }})</span>
+      </p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Subjects Tracked (Published)</p>
+      <p class="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white">{{ analytics_data.smart_academic.subject_trends|length }}</p>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    {% include "components/_chart_card.html" with chart_spec=semester_comp_chart chart_id="analytics-semester-comp" title="Previous Semester Comparison" %}
+    {% include "components/_chart_card.html" with chart_spec=att_marks_chart chart_id="analytics-att-marks" title="Attendance vs Marks Comparison" %}
+    {% include "components/_chart_card.html" with chart_spec=subject_perf_chart chart_id="analytics-subj-perf" title="Subject & Class Average Trends" %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Examinations — Campus360{% endblock %}
+{% block page_title %}Examinations &amp; Marks Management{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Examinations" %}
+{% endblock %}
+
+{% block content %}
+{% include "examinations/_nav.html" %}
+
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <form method="get" class="flex flex-wrap items-center gap-2 text-xs">
+      <input type="text" name="q" value="{{ search_query }}" placeholder="Search exam or subject..." class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+      <select name="exam_type" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+        <option value="">All Exam Types</option>
+        {% for val, lbl in type_choices %}<option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select>
+      <select name="status" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+        <option value="">All Workflow States</option>
+        {% for val, lbl in status_choices %}<option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select>
+      <select name="department" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+        <option value="">All Departments</option>
+        {% for d in departments %}<option value="{{ d.pk }}" {% if selected_department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.code }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white hover:bg-[#4338CA]">Filter</button>
+    </form>
+
+    <a href="{% url 'examinations:create' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+      <i data-lucide="plus" class="h-4 w-4"></i>
+      Create Examination
+    </a>
+  </div>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="pb-3 pr-4">Examination</th>
+            <th class="pb-3 pr-4">Subject &amp; Section</th>
+            <th class="pb-3 pr-4">Type</th>
+            <th class="pb-3 pr-4">Exam Date</th>
+            <th class="pb-3 pr-4">Max / Pass</th>
+            <th class="pb-3 pr-4">Status</th>
+            <th class="pb-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for ex in examinations %}
+          <tr>
+            <td class="py-3 pr-4 font-semibold text-slate-900 dark:text-white">{{ ex.title }}</td>
+            <td class="py-3 pr-4 text-xs">{{ ex.subject.code }} — {{ ex.section.name }} (Sem {{ ex.semester.number }})</td>
+            <td class="py-3 pr-4 text-xs">{{ ex.get_exam_type_display }}</td>
+            <td class="py-3 pr-4 text-xs">{{ ex.exam_date }}</td>
+            <td class="py-3 pr-4 text-xs">{{ ex.max_marks }} / {{ ex.passing_marks }}</td>
+            <td class="py-3 pr-4">
+              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {% if ex.result_status == 'PUBLISHED' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% elif ex.result_status == 'APPROVED' %}bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300{% elif ex.result_status == 'SUBMITTED' %}bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300{% else %}bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300{% endif %}">
+                {{ ex.get_result_status_display }}
+              </span>
+            </td>
+            <td class="py-3 text-right">
+              <a href="{% url 'examinations:detail' ex.pk %}" class="text-xs font-semibold text-[#4F46E5] hover:underline">Manage Marks</a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7" class="py-6">{% include "components/_empty_state.html" with empty_title="No examinations found" empty_desc="Create an internal assessment or semester examination to enter student marks." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "components/_pagination.html" %}
+  </div>
+</div>
+{% endblock %}

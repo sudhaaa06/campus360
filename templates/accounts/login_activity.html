@@ -1,0 +1,66 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Login Activity — Campus360{% endblock %}
+{% block page_title %}Authentication &amp; Login Activity History{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Login Activity" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <form method="get" class="c360-card flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <div class="min-w-[220px] flex-1">
+      <label for="activity-q" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Search Email</label>
+      <input id="activity-q" type="text" name="q" value="{{ search_query }}" placeholder="Filter by email..." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+    </div>
+    <div class="w-44">
+      <label for="activity-status" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Event Status</label>
+      <select id="activity-status" name="status" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <option value="">All Statuses</option>
+        {% for val, lbl in status_choices %}
+          <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338CA]">Apply Filters</button>
+    <a href="{% url 'accounts:login_activity' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Reset</a>
+  </form>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <tr>
+            {% include "components/_sortable_th.html" with field="status" label="Status" %}
+            {% include "components/_sortable_th.html" with field="attempted_email" label="Email" %}
+            <th class="pb-3 pr-4">User</th>
+            <th class="pb-3 pr-4">IP Address</th>
+            <th class="pb-3 pr-4">Notes</th>
+            {% include "components/_sortable_th.html" with field="timestamp" label="Timestamp" %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
+          {% for act in activities %}
+          <tr>
+            <td class="py-3 pr-4">
+              <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {% if act.status == 'SUCCESS' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% elif act.status == 'LOGOUT' %}bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300{% elif act.status == 'INACTIVE' %}bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300{% else %}bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300{% endif %}">
+                {{ act.get_status_display }}
+              </span>
+            </td>
+            <td class="py-3 pr-4 font-medium text-slate-900 dark:text-white">{{ act.attempted_email }}</td>
+            <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">{% if act.user %}{{ act.user.full_name }} ({{ act.user.get_role_display }}){% else %}—{% endif %}</td>
+            <td class="py-3 pr-4 text-slate-500 dark:text-slate-400">{{ act.ip_address|default:"—" }}</td>
+            <td class="py-3 pr-4 text-xs text-slate-500 dark:text-slate-400">{{ act.failure_reason|default:"Verified" }}</td>
+            <td class="py-3 text-slate-500 dark:text-slate-400">{{ act.timestamp|date:"M d, Y H:i:s" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="py-8 text-center text-slate-500">No login activity records matched your filter.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "components/_pagination.html" %}
+  </div>
+</div>
+{% endblock %}

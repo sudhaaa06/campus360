@@ -1,0 +1,124 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Fee Ledger — Campus360{% endblock %}
+{% block page_title %}Fee Breakdown, Payment History &amp; Receipts{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'fees:accounts' as fa_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Fee Accounts" parent_url=fa_url current_label=account.student.register_number %}
+{% endblock %}
+
+{% block content %}
+{% include "fees/_nav.html" %}
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <!-- Itemized Fee Breakdown + Installments -->
+  <div class="lg:col-span-2 space-y-6">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="font-display text-lg font-bold">{{ account.student.user.full_name }} ({{ account.student.register_number }})</h2>
+          <p class="text-xs text-slate-500">{{ account.fee_structure.name }} • Due: {{ account.due_date }}</p>
+        </div>
+        <span class="rounded-full px-3 py-1 text-xs font-semibold {% if account.status == 'PAID' %}bg-emerald-50 text-emerald-700{% elif account.status == 'OVERDUE' %}bg-red-50 text-red-700{% else %}bg-amber-50 text-amber-700{% endif %}">
+          {{ account.get_status_display }}
+        </span>
+      </div>
+
+      <dl class="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-3 dark:border-slate-800">
+        <div><dt class="text-slate-400">Tuition Fee</dt><dd class="font-semibold">INR {{ account.tuition_amount }}</dd></div>
+        <div><dt class="text-slate-400">Hostel Fee</dt><dd class="font-semibold">INR {{ account.hostel_amount }}</dd></div>
+        <div><dt class="text-slate-400">Transport Fee</dt><dd class="font-semibold">INR {{ account.transport_amount }}</dd></div>
+        <div><dt class="text-slate-400">Examination Fee</dt><dd class="font-semibold">INR {{ account.examination_amount }}</dd></div>
+        <div><dt class="text-slate-400">Scholarship Adjustment</dt><dd class="font-semibold text-emerald-600">- INR {{ account.scholarship_adjustment }}</dd></div>
+        <div><dt class="text-slate-400">Outstanding Balance</dt><dd class="text-sm font-extrabold text-red-600">INR {{ fin.outstanding }}</dd></div>
+      </dl>
+
+      {% if installments %}
+      <div class="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <h3 class="mb-2 text-xs font-bold uppercase text-slate-500">Installment Schedule</h3>
+        <div class="grid gap-2 sm:grid-cols-2 text-xs">
+          {% for inst in installments %}
+          <div class="flex justify-between rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+            <span>{{ inst.title }} (Due {{ inst.due_date }})</span>
+            <span class="font-bold">INR {{ inst.amount_due }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Immutable Ledger & Receipts -->
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h3 class="mb-3 font-display text-base font-bold">Immutable Payment &amp; Reversal Ledger</h3>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-xs dark:divide-slate-800">
+          <thead class="text-left font-semibold uppercase text-slate-500">
+            <tr><th class="pb-2 pr-3">Receipt</th><th class="pb-2 pr-3">Type &amp; Mode</th><th class="pb-2 pr-3">Amount</th><th class="pb-2 pr-3">Status</th><th class="pb-2 text-right">Actions</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for txn in transactions %}
+            <tr>
+              <td class="py-2.5 pr-3">
+                <p class="font-mono font-bold">{{ txn.receipt_number }}</p>
+                <p class="text-[10px] text-slate-400">{{ txn.created_at|date:"Y-m-d H:i" }}</p>
+              </td>
+              <td class="py-2.5 pr-3">
+                <p class="font-semibold">{{ txn.get_transaction_type_display }}</p>
+                <p class="text-[10px] text-slate-500">{{ txn.get_payment_mode_display }}{% if txn.is_simulated %} • <span class="font-bold text-amber-600">SIMULATED</span>{% endif %}</p>
+              </td>
+              <td class="py-2.5 pr-3 font-bold {% if txn.transaction_type == 'REVERSAL' %}text-red-600{% else %}text-emerald-600{% endif %}">
+                {% if txn.transaction_type == 'REVERSAL' %}-{% endif %}INR {{ txn.amount }}
+              </td>
+              <td class="py-2.5 pr-3">{{ txn.get_status_display }}</td>
+              <td class="py-2.5 text-right space-x-2">
+                <a href="{% url 'fees:receipt_pdf' txn.pk %}" class="font-semibold text-[#4F46E5] hover:underline">PDF Receipt</a>
+                {% if request.user.is_institutional_admin and txn.transaction_type == 'PAYMENT' and txn.status == 'COMPLETED' %}
+                  <form method="post" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action_kind" value="reverse">
+                    <input type="hidden" name="txn_id" value="{{ txn.pk }}">
+                    <input type="hidden" name="correction_reason" value="Administrative ledger reversal">
+                    <button type="submit" class="font-semibold text-red-600 hover:underline">Reverse</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="py-4 text-slate-400">No transactions recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Authorized Payment Recording & Account Summary -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <span class="rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">
+      AUTHORIZED FEE ACCOUNTING
+    </span>
+    <h3 class="mt-2 font-display text-base font-bold">Payment Recording &amp; Status</h3>
+    <p class="mt-1 text-xs text-slate-500">Institutional Accounts staff record official payments with duplicate-submission protection and downloadable PDF receipts.</p>
+
+    {% if can_pay %}
+    <form method="post" data-loading-form class="mt-4 space-y-3 text-xs">
+      {% csrf_token %}
+      <input type="hidden" name="action_kind" value="pay">
+      {{ payment_form.as_p }}
+      <button type="submit" data-loading-text="Recording Payment..." class="w-full rounded-xl bg-[#4F46E5] px-4 py-2.5 font-semibold text-white hover:bg-[#4338CA]">
+        <span data-btn-label>Record Authorized Payment</span>
+      </button>
+    </form>
+    {% elif fin.outstanding <= 0 %}
+      <p class="mt-4 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Account balance settled (INR {{ fin.outstanding }} remaining).</p>
+    {% else %}
+      <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+        <p class="font-semibold">Outstanding Balance: INR {{ fin.outstanding }}</p>
+        <p class="mt-1">Please pay at the College Accounts Office or via NEFT/Bank Challan (Due {{ account.due_date|date:"M d, Y" }}).</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

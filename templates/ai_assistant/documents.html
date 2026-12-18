@@ -1,0 +1,192 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}College Knowledge Docs &amp; Q&amp;A — Campus360{% endblock %}
+{% block page_title %}College Document Q&amp;A (Source-Grounded RAG){% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Document Q&A" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="grid gap-6 lg:grid-cols-12">
+    <!-- Document Q&A Console -->
+    <div class="lg:col-span-7 space-y-5">
+      <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Ask Institutional Documents</h2>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Retrieves relevant PDF/text passages and cites source document title &amp; page number. If no evidence is present, the system states it could not be found.
+            </p>
+          </div>
+          <span class="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300">
+            {% if gemini_configured %}Gemini Grounded{% else %}Extractive RAG{% endif %}
+          </span>
+        </div>
+
+        <form method="post" class="mt-4 space-y-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="ask_doc">
+          <div class="grid gap-3 sm:grid-cols-4">
+            <div class="sm:col-span-3">
+              <label for="doc-qa-question" class="sr-only">Document Question</label>
+              <input id="doc-qa-question"
+                     name="question"
+                     type="text"
+                     required
+                     value="{{ qa_question }}"
+                     placeholder="e.g., What is the minimum attendance rule or medical condonation policy?"
+                     class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#4F46E5] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+            </div>
+            <div>
+              <label for="doc-qa-category" class="sr-only">Filter Category</label>
+              <select id="doc-qa-category" name="qa_category" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                <option value="">All Categories</option>
+                {% for val, label in categories %}
+                <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338CA]">
+            <i data-lucide="search" class="h-4 w-4"></i> Search &amp; Answer
+          </button>
+        </form>
+
+        {% if qa_result %}
+        <div class="mt-5 rounded-xl border {% if qa_result.found %}border-indigo-200 bg-indigo-50/40 dark:border-indigo-900/50 dark:bg-indigo-950/20{% else %}border-amber-200 bg-amber-50/60 dark:border-amber-900/50 dark:bg-amber-950/20{% endif %} p-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider {% if qa_result.found %}text-[#4F46E5]{% else %}text-amber-700 dark:text-amber-400{% endif %}">
+              {% if qa_result.found %}Source-Grounded Answer{% else %}No Evidence Found{% endif %}
+            </span>
+          </div>
+          <div class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-100">{{ qa_result.answer }}</div>
+          {% if qa_result.citations %}
+          <div class="mt-4 space-y-2 border-t border-slate-200/70 pt-3 dark:border-slate-800">
+            <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Retrieved Sources</p>
+            {% for cite in qa_result.citations %}
+            <div class="rounded-lg border border-slate-200 bg-white p-2.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+              <div class="flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-900 dark:text-white">
+                <span>{{ cite.document_title }} — Page {{ cite.page_number }}</span>
+                <span class="text-[11px] font-normal text-slate-500">{{ cite.category }} • Relevance {{ cite.score }}</span>
+              </div>
+              <p class="mt-1 text-slate-600 dark:text-slate-300">{{ cite.excerpt }}</p>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Indexed Document Repository Table -->
+      <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white">Uploaded Knowledge Base</h3>
+          <form method="get" class="flex items-center gap-2">
+            <select name="category" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+              <option value="">All Categories</option>
+              {% for val, label in categories %}
+              <option value="{{ val }}" {% if selected_category == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200">Filter</button>
+          </form>
+        </div>
+
+        <div class="mt-4 overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
+            <thead>
+              <tr class="text-slate-500 dark:text-slate-400">
+                <th class="py-2 pr-4 font-semibold">Document</th>
+                <th class="py-2 pr-4 font-semibold">Category</th>
+                <th class="py-2 pr-4 font-semibold">Pages</th>
+                <th class="py-2 pr-4 font-semibold">Status</th>
+                <th class="py-2 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
+              {% for doc in documents %}
+              <tr>
+                <td class="py-3 pr-4">
+                  <p class="font-semibold text-slate-900 dark:text-white">{{ doc.title }}</p>
+                  {% if doc.department %}<p class="text-[11px] text-slate-500">Dept: {{ doc.department.code }}</p>{% endif %}
+                </td>
+                <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">{{ doc.get_category_display }}</td>
+                <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">{{ doc.extracted_pages_count }} pg ({{ doc.chunks.count }} chunks)</td>
+                <td class="py-3 pr-4">
+                  <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {% if doc.is_published %}bg-emerald-100 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+                    {% if doc.is_published %}Published{% else %}Draft{% endif %}
+                  </span>
+                </td>
+                <td class="py-3 text-right">
+                  <div class="inline-flex items-center gap-2">
+                    {% if doc.file %}
+                    <a href="{% url 'ai_assistant:document_download' pk=doc.pk %}" class="font-medium text-[#4F46E5] hover:underline">Download</a>
+                    {% endif %}
+                    {% if can_upload_documents %}
+                    <form method="post" action="{% url 'ai_assistant:document_toggle' pk=doc.pk %}" class="inline">
+                      {% csrf_token %}
+                      <button type="submit" class="text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+                        {% if doc.is_published %}Unpublish{% else %}Publish{% endif %}
+                      </button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="5" class="py-6 text-center text-slate-500 dark:text-slate-400">No college knowledge documents indexed yet.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Admin/HOD Upload Panel -->
+    <div class="lg:col-span-5">
+      {% if can_upload_documents and form %}
+      <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <h3 class="text-base font-semibold text-slate-900 dark:text-white">Upload &amp; Index College Document</h3>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Authorized admins can upload PDF, TXT, or MD circulars, regulations, calendars, and guidelines for page-cited Q&amp;A.
+        </p>
+
+        <form method="post" enctype="multipart/form-data" class="mt-4 space-y-4">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="upload">
+          {% for field in form %}
+          <div>
+            <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {{ field.label }}
+            </label>
+            {{ field }}
+            {% if field.help_text %}
+            <p class="mt-1 text-[11px] text-slate-500">{{ field.help_text }}</p>
+            {% endif %}
+            {% if field.errors %}
+            <p class="mt-1 text-xs text-red-600">{{ field.errors|join:", " }}</p>
+            {% endif %}
+          </div>
+          {% endfor %}
+          <button type="submit" class="w-full rounded-xl bg-[#4F46E5] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA]">
+            Upload &amp; Build Index
+          </button>
+        </form>
+      </div>
+      {% else %}
+      <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <h3 class="text-base font-semibold text-slate-900 dark:text-white">Document Access Policy</h3>
+        <p class="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          Institutional regulations, academic calendars, examination circulars, department notices, and placement guidelines uploaded by administrators are searchable here with exact page references.
+        </p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

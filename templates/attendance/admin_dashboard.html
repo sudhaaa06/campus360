@@ -1,0 +1,73 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Attendance Analytics — Campus360{% endblock %}
+{% block page_title %}Admin &amp; HOD Attendance Analytics{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Attendance Analytics" %}
+{% endblock %}
+
+{% block content %}
+{% include "attendance/_nav.html" %}
+
+<div class="space-y-6">
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs text-slate-500">Overall Scoped Attendance</p>
+      <p class="mt-1 font-display text-2xl font-bold">{{ overall_metrics.percentage }}%</p>
+      <p class="mt-1 text-xs text-slate-400">Threshold {{ cfg.minimum_percentage }}%</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs text-slate-500">Recorded Class Sessions</p>
+      <p class="mt-1 font-display text-2xl font-bold">{{ total_sessions }}</p>
+      <p class="mt-1 text-xs text-slate-400">OD Policy: {{ cfg.get_on_duty_treatment_display }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs text-slate-500">Shortage Students</p>
+      <p class="mt-1 font-display text-2xl font-bold text-red-600">{{ shortage_count }}</p>
+      <a href="{% url 'attendance:shortage' %}" class="mt-1 inline-block text-xs font-semibold text-[#4F46E5] hover:underline">View Shortage List →</a>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs text-slate-500">Pending Corrections</p>
+      <p class="mt-1 font-display text-2xl font-bold text-amber-600">{{ pending_corrections }}</p>
+      <a href="{% url 'attendance:corrections' %}" class="mt-1 inline-block text-xs font-semibold text-[#4F46E5] hover:underline">Review Approvals →</a>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    {% include "components/_chart_card.html" with chart_spec=dept_chart chart_id="adm-att-dept" %}
+    {% include "components/_chart_card.html" with chart_spec=status_chart chart_id="adm-att-status" %}
+  </div>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-4 flex items-center justify-between">
+      <h2 class="font-display text-base font-bold">Subject-wise Attendance Report</h2>
+      <div class="flex gap-2">
+        <a href="{% url 'attendance:export' 'csv' %}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Export CSV</a>
+        <a href="{% url 'attendance:export' 'pdf' %}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Export PDF</a>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr><th class="pb-3 pr-4">Subject</th><th class="pb-3 pr-4">Sessions</th><th class="pb-3 pr-4">Attended / Counted</th><th class="pb-3">Average %</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for row in subject_rows %}
+          <tr>
+            <td class="py-3 pr-4 font-semibold">{{ row.subject.code }} — {{ row.subject.name }}</td>
+            <td class="py-3 pr-4">{{ row.sessions }}</td>
+            <td class="py-3 pr-4">{{ row.buckets.attended }} / {{ row.buckets.total_counted }}</td>
+            <td class="py-3 font-bold {% if row.metrics.has_classes and not row.metrics.is_eligible %}text-red-600{% else %}text-emerald-600{% endif %}">
+              {% if row.metrics.has_classes %}{{ row.metrics.percentage }}%{% else %}—{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="py-6">{% include "components/_empty_state.html" with empty_title="No subject reports yet" %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

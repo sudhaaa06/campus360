@@ -1,0 +1,18 @@
+<div class="inline-flex items-center gap-2.5">
+  <svg width="38" height="38" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0">
+    <!-- Swirling C-Arc -->
+    <path d="M54.5 21.4A23.5 23.5 0 1 0 12.2 39.8Q22 41 29 45.2A13 13 0 1 1 44.2 22.4Q49.5 19.8 54.5 21.4Z" fill="#4F46E5"/>
+    <!-- Left Open Book Wing -->
+    <path d="M12.2 41.8Q23 43.2 32 48.8L32 59L14.8 49.8Q11.4 47.8 12.2 41.8Z" fill="#4338CA"/>
+    <!-- Right Open Book Wing (Subtle Depth Fold) -->
+    <path d="M32 48.8Q41.5 42.4 53.6 38.6Q54.2 45.2 49.2 49.8L32 59Z" fill="#3730A3"/>
+    <!-- Emerald/Teal Accent Dot -->
+    <circle cx="48.2" cy="29.8" r="6.8" fill="#00BFA5"/>
+  </svg>
+  <div class="c360-logo-text leading-tight">
+    <span class="font-display text-lg font-extrabold tracking-tight {{ logo_text_class|default:'text-[#0B1120] dark:text-white' }}">Campus<span class="text-[#3B35D6] dark:text-[#6366F1]">360</span></span>
+    {% if logo_subtitle %}
+      <p class="text-[11px] font-medium {{ logo_sub_class|default:'text-slate-500 dark:text-slate-400' }}">{{ logo_subtitle }}</p>
+    {% endif %}
+  </div>
+</div>

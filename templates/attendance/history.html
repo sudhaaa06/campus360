@@ -1,0 +1,82 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Attendance History — Campus360{% endblock %}
+{% block page_title %}Attendance Session History &amp; Exports{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Attendance History" %}
+{% endblock %}
+
+{% block content %}
+{% include "attendance/_nav.html" %}
+
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="font-display text-base font-bold">Recorded Class Sessions</h2>
+    <div class="flex gap-2">
+      <a href="{% url 'attendance:export' 'csv' %}?department={{ selected_department }}&section={{ selected_section }}&subject={{ selected_subject }}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">
+        <i data-lucide="file-spreadsheet" class="h-4 w-4 text-emerald-600"></i>
+        Export CSV
+      </a>
+      <a href="{% url 'attendance:export' 'pdf' %}?department={{ selected_department }}&section={{ selected_section }}&subject={{ selected_subject }}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">
+        <i data-lucide="file-text" class="h-4 w-4 text-red-500"></i>
+        Export PDF
+      </a>
+    </div>
+  </div>
+
+  <form method="get" class="c360-card grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-6">
+    <select name="department" class="rounded-xl border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+      <option value="">All Depts</option>
+      {% for d in departments %}<option value="{{ d.pk }}" {% if selected_department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.code }}</option>{% endfor %}
+    </select>
+    <select name="section" class="rounded-xl border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+      <option value="">All Sections</option>
+      {% for s in sections %}<option value="{{ s.pk }}" {% if selected_section == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    </select>
+    <select name="subject" class="rounded-xl border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+      <option value="">All Subjects</option>
+      {% for subj in subjects %}<option value="{{ subj.pk }}" {% if selected_subject == subj.pk|stringformat:"s" %}selected{% endif %}>{{ subj.code }}</option>{% endfor %}
+    </select>
+    <input type="date" name="date_from" value="{{ date_from }}" class="rounded-xl border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+    <input type="date" name="date_to" value="{{ date_to }}" class="rounded-xl border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+    <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white">Filter</button>
+  </form>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr><th class="pb-3 pr-4">Date &amp; Period</th><th class="pb-3 pr-4">Class &amp; Subject</th><th class="pb-3 pr-4">Mode</th><th class="pb-3 pr-4">Counts (P / OD / A)</th><th class="pb-3 text-right">Actions</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for sess in sessions %}
+          <tr>
+            <td class="py-3 pr-4 font-semibold">{{ sess.date|date:"M d, Y" }} • P{{ sess.period_number }}</td>
+            <td class="py-3 pr-4">
+              <p class="font-semibold">{{ sess.section.name }} — {{ sess.subject.code }}</p>
+              <p class="text-xs text-slate-500">{{ sess.faculty.user.full_name }}</p>
+            </td>
+            <td class="py-3 pr-4"><span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold dark:bg-slate-800">{{ sess.get_mode_display }}</span></td>
+            <td class="py-3 pr-4 text-xs font-semibold">
+              <span class="text-emerald-600">{{ sess.present_count }} P</span> /
+              <span class="text-indigo-600">{{ sess.od_count }} OD</span> /
+              <span class="text-red-600">{{ sess.absent_count }} A</span>
+            </td>
+            <td class="py-3 text-right text-xs">
+              {% if sess.mode == 'QR' and not sess.is_finalized %}
+                <a href="{% url 'attendance:qr_live' sess.pk %}" class="mr-3 font-semibold text-amber-600 hover:underline">Confirm QR</a>
+              {% endif %}
+              <a href="{% url 'attendance:session_edit' sess.pk %}" class="font-semibold text-[#4F46E5] hover:underline dark:text-indigo-400">View / Edit</a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="py-6">{% include "components/_empty_state.html" with empty_icon="calendar-check" empty_title="No attendance sessions recorded" empty_message="Take attendance or start a QR session to record class attendance." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "components/_pagination.html" %}
+  </div>
+</div>
+{% endblock %}

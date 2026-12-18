@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}404 Not Found — Campus360{% endblock %}
+
+{% block body %}
+<div class="flex min-h-screen items-center justify-center px-6 py-12">
+  <div class="c360-card max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/10 text-[#4F46E5] dark:text-indigo-400">
+      <i data-lucide="compass" class="h-7 w-7"></i>
+    </div>
+    <p class="mt-4 text-xs font-bold uppercase tracking-wider text-indigo-500">404 • Page Not Found</p>
+    <h1 class="mt-2 font-display text-2xl font-extrabold text-slate-900 dark:text-white">Resource Not Found</h1>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+      The Campus360 URL you requested could not be located.
+    </p>
+    <div class="mt-6">
+      <a href="{% url 'accounts:dashboard_redirect' %}" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338CA]">
+        Return to Workspace
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

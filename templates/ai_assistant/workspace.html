@@ -1,0 +1,202 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Campus360 Assistant — AI Workspace{% endblock %}
+{% block page_title %}Campus360 Assistant &amp; Smart Recommendations{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="AI Assistant" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Status & Navigation Banner -->
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Assistant Mode</p>
+      <p class="mt-1.5 font-display text-lg font-bold text-[#4F46E5]">
+        {% if gemini_configured %}Gemini + Deterministic Data{% else %}Deterministic Offline Ready{% endif %}
+      </p>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Server-side keys only • Zero AI SQL</p>
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Indexed College Documents</p>
+      <p class="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white">{{ document_count }}</p>
+      <a href="{% url 'ai_assistant:documents' %}" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:underline">
+        Open Document Q&amp;A <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+      </a>
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Privacy &amp; Scoping</p>
+      <p class="mt-1.5 font-display text-lg font-bold text-emerald-600 dark:text-emerald-400">Role-Isolated</p>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">PII minimized before external calls</p>
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Academic Support Analytics</p>
+      {% if can_view_support_analytics %}
+      <p class="mt-1.5 font-display text-lg font-bold text-slate-900 dark:text-white">Rule-Based Indicators</p>
+      <a href="{% url 'ai_assistant:support_analytics' %}" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#4F46E5] hover:underline">
+        Review Support Risk Matrix <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+      </a>
+      {% else %}
+      <p class="mt-1.5 font-display text-lg font-bold text-slate-900 dark:text-white">Personalized Coach</p>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tailored to your live academic records</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Main Workspace Chat + Recommendations Grid -->
+  <div class="grid gap-6 lg:grid-cols-12">
+    <!-- Embedded Full Chat Console -->
+    <div id="c360-ai-workspace-chat"
+         data-history-url="{% url 'ai_assistant:api_history' %}"
+         data-ask-url="{% url 'ai_assistant:api_ask' %}"
+         data-clear-url="{% url 'ai_assistant:api_clear' %}"
+         data-session-id="{{ active_session.id }}"
+         class="lg:col-span-7 flex h-[36rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+
+      <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300">
+            <i data-lucide="sparkles" class="h-5 w-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Campus360 Assistant</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Deterministic queries &amp; document retrieval</p>
+          </div>
+        </div>
+        <button type="button"
+                id="c360-ws-clear"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+          <i data-lucide="trash-2" class="h-3.5 w-3.5"></i> Clear History
+        </button>
+      </div>
+
+      <div id="c360-ws-messages" class="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 dark:bg-slate-950/50">
+        <div class="rounded-xl border border-indigo-100 bg-indigo-50/70 p-3.5 text-xs text-slate-700 dark:border-indigo-900/40 dark:bg-indigo-950/40 dark:text-slate-200">
+          Welcome! Select a suggested question below or ask your own question about attendance, exams, assignments, fee balances, placements, tomorrow's timetable, or uploaded regulations.
+        </div>
+      </div>
+
+      <div id="c360-ws-suggestions" class="flex gap-1.5 overflow-x-auto border-t border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900"></div>
+
+      <form id="c360-ws-form" class="flex items-center gap-2.5 border-t border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
+        <label for="c360-ws-input" class="sr-only">Message Campus360 Assistant</label>
+        <input id="c360-ws-input"
+               type="text"
+               maxlength="600"
+               autocomplete="off"
+               placeholder="Ask Campus360 Assistant..."
+               class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#4F46E5] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+        <button type="submit"
+                id="c360-ws-send"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#4338CA] disabled:opacity-50">
+          <span>Ask</span>
+          <i data-lucide="send" class="h-4 w-4"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Personalized Recommendations Column -->
+    <div class="lg:col-span-5 space-y-4">
+      {% if recommendations %}
+      <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h3 class="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+          <i data-lucide="compass" class="h-4 w-4 text-[#4F46E5]"></i>
+          Personalized Recommendations
+        </h3>
+
+        <div class="mt-4 space-y-4 text-xs">
+          <div>
+            <p class="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Attendance Suggestions</p>
+            <div class="mt-2 space-y-2">
+              {% for tip in recommendations.attendance_tips %}
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+                <p class="font-semibold text-slate-900 dark:text-white">{{ tip.title }}</p>
+                <p class="mt-0.5 text-slate-600 dark:text-slate-300">{{ tip.detail }}</p>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div>
+            <p class="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Focus / Weak Subjects</p>
+            {% if recommendations.weak_subjects %}
+            <div class="mt-2 space-y-2">
+              {% for subj in recommendations.weak_subjects %}
+              <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/40 dark:bg-amber-950/30">
+                <p class="font-semibold text-slate-900 dark:text-white">{{ subj.subject_code }} — {{ subj.subject_name }}</p>
+                <p class="mt-0.5 text-slate-700 dark:text-slate-300">{{ subj.reasons }}</p>
+              </div>
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="mt-1.5 text-slate-500 dark:text-slate-400">No weak subjects flagged across published exams or attendance.</p>
+            {% endif %}
+          </div>
+
+          <div>
+            <p class="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Study Schedule Slots</p>
+            {% if recommendations.schedule_recommendations %}
+            <ul class="mt-2 space-y-1.5">
+              {% for rec in recommendations.schedule_recommendations %}
+              <li class="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
+                <span class="font-semibold text-[#4F46E5]">{{ rec.slot }}:</span>
+                <span class="text-slate-700 dark:text-slate-300">{{ rec.activity }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="mt-1.5 text-slate-500 dark:text-slate-400">Study slot suggestions appear once section timetable &amp; subjects are scheduled.</p>
+            {% endif %}
+          </div>
+
+          <div>
+            <p class="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Assignment Reminders</p>
+            {% if recommendations.assignment_reminders %}
+            <ul class="mt-2 space-y-1.5">
+              {% for a in recommendations.assignment_reminders %}
+              <li class="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
+                <span class="font-medium text-slate-800 dark:text-slate-200">{{ a.subject_code }} • {{ a.title }}</span>
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {% if a.is_overdue %}bg-red-100 text-red-700{% else %}bg-amber-100 text-amber-800{% endif %}">
+                  {{ a.status }}
+                </span>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="mt-1.5 text-emerald-600 dark:text-emerald-400">All published assignments submitted.</p>
+            {% endif %}
+          </div>
+
+          <div>
+            <p class="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Placement Preparation</p>
+            <div class="mt-2 space-y-2">
+              {% for pt in recommendations.placement_tips %}
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+                <p class="font-semibold text-slate-900 dark:text-white">{{ pt.title }}</p>
+                <p class="mt-0.5 text-slate-600 dark:text-slate-300">{{ pt.detail }}</p>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Quick Guide for Institutional Roles</h3>
+        <ul class="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+          <li>• Use <a href="{% url 'ai_assistant:documents' %}" class="font-semibold text-[#4F46E5] hover:underline">Knowledge Docs Q&amp;A</a> to upload regulations, academic calendars, circulars, notices, and placement guidelines.</li>
+          {% if can_view_support_analytics %}
+          <li>• Open <a href="{% url 'ai_assistant:support_analytics' %}" class="font-semibold text-[#4F46E5] hover:underline">Support Indicators</a> for transparent advisor review metrics across attendance, marks, assignments, and progression.</li>
+          {% endif %}
+          <li>• Try asking document questions directly in the chat console with exact page citations.</li>
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

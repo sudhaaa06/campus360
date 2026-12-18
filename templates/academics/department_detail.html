@@ -1,0 +1,54 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}{{ department.code }} Department — Campus360{% endblock %}
+{% block page_title %}{{ department.code }} — {{ department.name }}{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:overview' as acad_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Academics" parent_url=acad_url current_label=department.code %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">Department Profile</span>
+        <h2 class="mt-2 font-display text-2xl font-bold">{{ department.name }}</h2>
+        <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">HOD: {{ department.hod.full_name|default:"Unassigned" }} • Established {{ department.established_year|default:"N/A" }}</p>
+      </div>
+      <a href="{% url 'academics:overview' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-700">Back to Academics</a>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h3 class="mb-4 font-display text-base font-bold">Courses</h3>
+      <ul class="space-y-3">
+        {% for course in courses %}
+        <li class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <p class="font-semibold">{{ course.code }} — {{ course.name }}</p>
+          <p class="text-xs text-slate-500">{{ course.get_degree_level_display }} • {{ course.duration_years }} Years • {{ course.total_semesters }} Semesters</p>
+        </li>
+        {% empty %}
+        <li class="text-sm text-slate-500">No courses found.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h3 class="mb-4 font-display text-base font-bold">Sections</h3>
+      <ul class="space-y-3">
+        {% for sec in sections %}
+        <li class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <a href="{% url 'academics:section_detail' sec.pk %}" class="font-semibold text-[#4F46E5] hover:underline dark:text-indigo-400">{{ sec.name }}</a>
+          <p class="text-xs text-slate-500">{{ sec.semester.name }} • Batch {{ sec.batch_label }}</p>
+        </li>
+        {% empty %}
+        <li class="text-sm text-slate-500">No sections found.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,201 @@
+<div class="c360-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+  <div>
+    <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-[#4F46E5] dark:text-indigo-400">Parent &amp; Guardian Portal</p>
+    <h2 class="mt-1 font-display text-xl font-bold text-slate-900 dark:text-white">Welcome, {{ request.user.full_name }}</h2>
+    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+      Live overview strictly authorized to your linked wards
+    </p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    {% if wards_summary|length > 1 %}
+    <form method="get" class="flex items-center gap-2">
+      <label for="ward-select" class="text-xs font-semibold text-slate-600 dark:text-slate-300">Ward:</label>
+      <select id="ward-select" name="ward" onchange="this.form.submit()" class="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-950">
+        {% for w in wards_summary %}
+        <option value="{{ w.pk }}" {% if selected_ward and selected_ward.pk == w.pk %}selected{% endif %}>{{ w.user.full_name }} ({{ w.register_number }})</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+    {% for action in quick_actions %}
+      <a href="{{ action.url }}" class="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#4F46E5] hover:bg-indigo-50/40 hover:text-[#4F46E5] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+        <i data-lucide="{{ action.icon }}" class="h-3.5 w-3.5"></i>
+        <span>{{ action.label }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+{% include "components/_kpi_grid.html" %}
+
+{% if selected_ward %}
+<!-- Selected Ward Profile & Attendance / Academic Summary -->
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="c360-card rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex items-center gap-3.5">
+      {% if selected_ward.profile_photo %}
+        <img src="{{ selected_ward.profile_photo.url }}" alt="{{ selected_ward.user.full_name }}" loading="lazy" decoding="async" class="h-14 w-14 rounded-xl object-cover">
+      {% else %}
+        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 font-display text-lg font-bold text-white shadow-xs">
+          {{ selected_ward.user.avatar_initials }}
+        </div>
+      {% endif %}
+      <div class="min-w-0">
+        <a href="{% url 'students:detail' selected_ward.pk %}" class="truncate text-sm font-bold text-[#4F46E5] hover:underline dark:text-indigo-400">{{ selected_ward.user.full_name }}</a>
+        <p class="text-xs text-slate-600 dark:text-slate-300">{{ selected_ward.register_number }} • {{ selected_ward.department.code }}</p>
+        <p class="text-[11px] text-slate-500">{{ selected_ward.course.code }} • Sem {{ selected_ward.current_semester_number }}</p>
+      </div>
+    </div>
+    <div class="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+      <div class="rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800/60">
+        <span class="text-[11px] text-slate-500">Academic Status</span>
+        <p class="font-semibold text-slate-900 dark:text-white">{{ selected_ward.get_academic_status_display }}</p>
+      </div>
+      <div class="rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800/60">
+        <span class="text-[11px] text-slate-500">Roll Number</span>
+        <p class="font-semibold text-slate-900 dark:text-white">{{ selected_ward.roll_number|default:"N/A" }}</p>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <a href="{% url 'students:detail' selected_ward.pk %}" class="inline-flex min-h-[38px] items-center rounded-xl bg-[#4F46E5] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4338CA]">Full Profile</a>
+      <a href="{% url 'attendance:student_dashboard' %}" class="inline-flex min-h-[38px] items-center rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#4F46E5] dark:border-slate-700 dark:text-slate-200">Attendance Detail</a>
+    </div>
+  </div>
+
+  <!-- Ward Attendance Overview -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex items-center justify-between">
+      <h3 class="font-display text-sm font-bold text-slate-900 dark:text-white">Attendance Overview</h3>
+      {% if ward_attendance and ward_attendance.overall.total > 0 %}
+      <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {% if ward_attendance.overall.is_eligible %}bg-emerald-100 text-emerald-700{% else %}bg-red-100 text-red-700{% endif %}">
+        {{ ward_attendance.overall.status_label }}
+      </span>
+      {% endif %}
+    </div>
+    {% if ward_attendance and ward_attendance.overall.total > 0 %}
+      <p class="mt-3 font-display text-2xl font-bold text-slate-900 dark:text-white">{{ ward_attendance.overall.percentage }}%</p>
+      <p class="text-xs text-slate-500">{{ ward_attendance.overall.attended }} / {{ ward_attendance.overall.total }} counted classes (Threshold {{ ward_attendance.overall.threshold }}%)</p>
+      <div class="mt-3 space-y-1.5 text-xs">
+        {% for s in ward_attendance.subjects|slice:":4" %}
+        <div class="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/50">
+          <span class="font-medium text-slate-700 dark:text-slate-200">{{ s.subject.code }}</span>
+          <span class="font-semibold {% if s.is_eligible %}text-emerald-600{% else %}text-red-600{% endif %}">{{ s.percentage }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="mt-4 text-xs text-slate-500">No attendance sessions recorded yet for this ward.</p>
+    {% endif %}
+  </div>
+
+  <!-- Ward Academic Performance -->
+  <div class="c360-card rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex items-center justify-between">
+      <h3 class="font-display text-sm font-bold text-slate-900 dark:text-white">Academic Performance</h3>
+      <a href="{% url 'examinations:student_results' %}" class="text-xs font-semibold text-[#4F46E5] hover:underline">Marksheet</a>
+    </div>
+    {% if ward_performance and ward_performance.all_marks %}
+      <div class="mt-3 flex items-baseline gap-4">
+        <div>
+          <p class="text-[11px] text-slate-500">CGPA</p>
+          <p class="c360-tabular font-display text-2xl font-bold text-[#4F46E5]">{{ ward_performance.cgpa }}</p>
+        </div>
+        <div>
+          <p class="text-[11px] text-slate-500">Latest SGPA</p>
+          <p class="font-display text-xl font-bold text-slate-900 dark:text-white">{{ ward_performance.latest_sgpa }}</p>
+        </div>
+      </div>
+      <div class="mt-3 space-y-1.5 text-xs">
+        {% for m in ward_performance.all_marks|slice:":4" %}
+        <div class="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/50">
+          <span class="truncate pr-2 font-medium text-slate-700 dark:text-slate-200">{{ m.examination.subject.code }}</span>
+          <span class="font-semibold text-slate-900 dark:text-white">{{ m.percentage }}% ({{ m.letter_grade }})</span>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="mt-4 text-xs text-slate-500">No published examination results available yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Fee Status & Leave History -->
+<div class="grid gap-6 lg:grid-cols-2">
+  <div class="c360-card rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-3 flex items-center justify-between">
+      <h3 class="font-display text-sm font-bold text-slate-900 dark:text-white">Ward Fee Status</h3>
+      <a href="{% url 'fees:accounts' %}" class="text-xs font-semibold text-[#4F46E5] hover:underline">Manage Fees</a>
+    </div>
+    <div class="space-y-2.5 text-xs">
+      {% for item in ward_fee_accounts %}
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <div>
+          <p class="font-semibold text-slate-900 dark:text-white">{{ item.account.fee_structure.name }}</p>
+          <p class="text-[11px] text-slate-500">Due {{ item.account.due_date|date:"M d, Y" }} • Paid INR {{ item.financials.net_paid }}</p>
+        </div>
+        <div class="text-right">
+          <p class="c360-tabular font-bold {% if item.financials.outstanding > 0 %}text-red-600{% else %}text-emerald-600{% endif %}">
+            INR {{ item.financials.outstanding }} due
+          </p>
+          <a href="{% url 'fees:account_detail' item.account.pk %}" class="text-[11px] font-semibold text-[#4F46E5] hover:underline">View / Pay</a>
+        </div>
+      </div>
+      {% empty %}
+      <p class="py-4 text-xs text-slate-500">No fee accounts billed for this ward.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="c360-card rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-3 flex items-center justify-between">
+      <h3 class="font-display text-sm font-bold text-slate-900 dark:text-white">Ward Leave History</h3>
+      <a href="{% url 'attendance:leave_list' %}" class="text-xs font-semibold text-[#4F46E5] hover:underline">View All</a>
+    </div>
+    <div class="space-y-2 text-xs">
+      {% for lv in ward_leaves %}
+      <div class="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <div class="min-w-0 pr-3">
+          <p class="font-semibold text-slate-900 dark:text-white">{{ lv.get_leave_type_display }} ({{ lv.start_date|date:"M d" }} – {{ lv.end_date|date:"M d" }})</p>
+          <p class="truncate text-[11px] text-slate-500">{{ lv.reason }}</p>
+        </div>
+        <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold {% if lv.status == 'APPROVED' %}bg-emerald-100 text-emerald-700{% elif lv.status == 'REJECTED' %}bg-red-100 text-red-700{% else %}bg-amber-100 text-amber-800{% endif %}">
+          {{ lv.get_status_display }}
+        </span>
+      </div>
+      {% empty %}
+      <p class="py-4 text-xs text-slate-500">No leave requests submitted by this ward.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<section aria-label="Ward progression charts" class="grid gap-6 lg:grid-cols-2">
+  {% include "components/_chart_card.html" with chart_spec=primary_chart chart_id="par-primary-chart" %}
+  {% include "components/_chart_card.html" with chart_spec=secondary_chart chart_id="par-secondary-chart" %}
+</section>
+
+<div class="grid gap-6 lg:grid-cols-2">
+  <!-- Authorized Personal Notifications for Parent -->
+  <div class="c360-card rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-4 flex items-center justify-between">
+      <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Authorized Alerts &amp; Notifications</h2>
+      <a href="{% url 'notifications:index' %}?tab=notifications" class="text-xs font-semibold text-[#4F46E5] hover:underline">Open Inbox</a>
+    </div>
+    <div class="space-y-2.5">
+      {% for notif in parent_notifications %}
+      <div class="rounded-xl border border-slate-200 p-3 text-xs {% if not notif.is_read %}bg-indigo-50/40 dark:bg-indigo-950/20{% endif %} dark:border-slate-800">
+        <div class="flex items-center justify-between gap-2">
+          <p class="font-semibold text-slate-900 dark:text-white">{{ notif.title }}</p>
+          <span class="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300">{{ notif.get_event_type_display }}</span>
+        </div>
+        <p class="mt-1 text-slate-600 dark:text-slate-300">{{ notif.message }}</p>
+      </div>
+      {% empty %}
+      <p class="py-4 text-xs text-slate-500">No alerts dispatched yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% include "components/_announcements_card.html" %}
+</div>

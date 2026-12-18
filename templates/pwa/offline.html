@@ -1,0 +1,30 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline — Campus360</title>
+  <link rel="stylesheet" href="{% static 'css/campus360.css' %}">
+  <style>
+    body { font-family: Inter, system-ui, sans-serif; margin: 0; background: #0F172A; color: #F8FAFC; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+    .card { max-width: 28rem; width: 100%; background: #1E293B; border: 1px solid #334155; border-radius: 1.25rem; padding: 2rem; text-align: center; box-shadow: 0 20px 45px rgba(0,0,0,0.35); }
+    .badge { display: inline-block; background: #4F46E5; color: #fff; font-weight: 700; font-size: 0.75rem; padding: 0.35rem 0.75rem; border-radius: 9999px; margin-bottom: 1rem; }
+    h1 { margin: 0 0 0.75rem; font-size: 1.35rem; font-weight: 800; }
+    p { margin: 0 0 1.5rem; font-size: 0.9rem; color: #CBD5E1; line-height: 1.55; }
+    button { background: #4F46E5; color: #fff; border: 0; border-radius: 0.75rem; padding: 0.75rem 1.25rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; min-height: 44px; }
+    button:hover { background: #4338CA; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge">Campus360 PWA • Offline Mode</span>
+    <h1>You are currently offline</h1>
+    <p>
+      For student data security on shared devices, personal academic, fee, and attendance records are not cached offline.
+      Reconnect to the campus network or internet and retry.
+    </p>
+    <button type="button" onclick="window.location.reload()">Retry Connection</button>
+  </main>
+</body>
+</html>

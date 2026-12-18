@@ -1,0 +1,118 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Academic Support Analytics — Campus360{% endblock %}
+{% block page_title %}Academic Support Indicators &amp; Performance Analytics{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Support Analytics" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Human Review Safeguard Alert -->
+  <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-slate-800 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-slate-200">
+    <span class="font-semibold text-[#4F46E5] dark:text-indigo-300">Human-Reviewed Academic Support Policy:</span>
+    {{ ml_report.advisory_notice }}
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Scoped Students Evaluated</p>
+      <p class="c360-tabular mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white">{{ support_report.summary.total_evaluated }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Priority Support Recommended</p>
+      <p class="c360-tabular mt-1.5 font-display text-2xl font-bold text-red-600">{{ support_report.summary.high_priority }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Advisor Check-in Watchlist</p>
+      <p class="c360-tabular mt-1.5 font-display text-2xl font-bold text-amber-600">{{ support_report.summary.watchlist }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">On Track</p>
+      <p class="c360-tabular mt-1.5 font-display text-2xl font-bold text-emerald-600">{{ support_report.summary.on_track }}</p>
+    </div>
+  </div>
+
+  <!-- Transparent Academic Criteria & Chart Grid -->
+  <div class="grid gap-6 lg:grid-cols-12">
+    <div class="lg:col-span-7 c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">Transparent Academic Indicator Methodology</h2>
+        <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+          Deterministic Live Metrics
+        </span>
+      </div>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ ml_report.data_source_label }}</p>
+
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <div class="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+          <p class="text-xs font-semibold text-slate-900 dark:text-white">1. Attendance Threshold (35 pts)</p>
+          <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Flags students below institutional minimum or within 5% warning buffer.</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+          <p class="text-xs font-semibold text-slate-900 dark:text-white">2. Examination Marks Avg (30 pts)</p>
+          <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Monitors published exam scores below 50% or 60% review bands.</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+          <p class="text-xs font-semibold text-slate-900 dark:text-white">3. Assignment Completion (20 pts)</p>
+          <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Tracks coursework submissions against active section deadlines.</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+          <p class="text-xs font-semibold text-slate-900 dark:text-white">4. Prior Semester Progression (15 pts)</p>
+          <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Highlights recorded arrears or &ge;5% decline vs prior term.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-5">
+      {% include "components/_chart_card.html" with chart_spec=tier_chart_spec chart_id="support-tier-chart" %}
+    </div>
+  </div>
+
+  <!-- Student Rule-Based Support Table -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h3 class="text-base font-semibold text-slate-900 dark:text-white">Student Support Indicator Breakdown</h3>
+    <div class="mt-4 overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
+        <thead>
+          <tr class="text-slate-500 dark:text-slate-400">
+            <th class="py-2 pr-4 font-semibold">Student</th>
+            <th class="py-2 pr-4 font-semibold">Attendance</th>
+            <th class="py-2 pr-4 font-semibold">Marks Avg</th>
+            <th class="py-2 pr-4 font-semibold">Assignments</th>
+            <th class="py-2 pr-4 font-semibold">Prev Term Delta</th>
+            <th class="py-2 pr-4 font-semibold">Indicator Tier</th>
+            <th class="py-2 font-semibold">Observed Indicators</th>
+          </tr>
+        </thead>
+        <tbody class="c360-tabular divide-y divide-slate-100 dark:divide-slate-800/70">
+          {% for row in support_report.student_rows %}
+          <tr>
+            <td class="py-3 pr-4">
+              <p class="font-semibold text-slate-900 dark:text-white">{{ row.student_name }}</p>
+              <p class="text-[11px] text-slate-500">{{ row.register_number }} • {{ row.department_code }}</p>
+            </td>
+            <td class="py-3 pr-4 font-medium">{{ row.attendance_pct|floatformat:1 }}%</td>
+            <td class="py-3 pr-4 font-medium">{% if row.has_exam_data %}{{ row.avg_marks_pct|floatformat:1 }}%{% else %}N/A{% endif %}</td>
+            <td class="py-3 pr-4 font-medium">{{ row.assignment_completion_pct|floatformat:1 }}%</td>
+            <td class="py-3 pr-4 font-medium">{% if row.prev_semester_delta >= 0 %}+{% endif %}{{ row.prev_semester_delta|floatformat:1 }}%</td>
+            <td class="py-3 pr-4">
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {% if row.tier == 'HIGH_PRIORITY' %}bg-red-100 text-red-700{% elif row.tier == 'WATCHLIST' %}bg-amber-100 text-amber-800{% else %}bg-emerald-100 text-emerald-700{% endif %}">
+                {{ row.tier_label }} ({{ row.risk_score }})
+              </span>
+            </td>
+            <td class="py-3 text-slate-600 dark:text-slate-300">{{ row.indicators|join:" " }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="py-6 text-center text-slate-500">No scoped student records available for review.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

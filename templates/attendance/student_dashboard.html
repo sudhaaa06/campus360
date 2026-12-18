@@ -1,0 +1,233 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}My Attendance — Campus360{% endblock %}
+{% block page_title %}Smart Attendance Analytics{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="My Attendance" %}
+{% endblock %}
+
+{% block content %}
+{% include "attendance/_nav.html" %}
+
+{% if not student %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    {% include "components/_empty_state.html" with empty_icon="calendar-check" empty_title="No student profile linked" empty_message="Attendance analytics will appear once your institutional student profile is linked." %}
+  </div>
+{% else %}
+<div class="space-y-6">
+  <!-- Ward Switcher for Parents -->
+  {% if wards|length > 1 %}
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-xs font-semibold text-slate-500">Select Ward:</span>
+    {% for w in wards %}
+      <a href="{% url 'attendance:student_detail_dashboard' w.pk %}" class="rounded-lg px-3 py-1.5 text-xs font-semibold {% if w.pk == student.pk %}bg-[#4F46E5] text-white{% else %}border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900{% endif %}">
+        {{ w.user.full_name }} ({{ w.register_number }})
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Shortage Warning Banner -->
+  {% if overall.has_classes and not overall.is_eligible %}
+  <div role="alert" class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-red-900 dark:border-red-500/30 dark:bg-red-950/60 dark:text-red-100">
+    <div class="flex items-start gap-3">
+      <i data-lucide="alert-triangle" class="mt-0.5 h-5 w-5 shrink-0 text-red-500"></i>
+      <div>
+        <p class="text-sm font-bold">Attendance Shortage Warning ({{ overall.percentage }}% vs {{ overall.threshold }}% Required)</p>
+        <p class="mt-0.5 text-xs">
+          Attend <strong>{{ overall.required_consecutive }}</strong> consecutive class(es) without absence to restore eligibility.
+        </p>
+      </div>
+    </div>
+    <a href="{% url 'attendance:calculator' %}" class="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700">Open Calculator</a>
+  </div>
+  {% elif overall.status == 'APPROACHING' %}
+  <div role="status" class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-100">
+    <div class="flex items-start gap-3">
+      <i data-lucide="alert-circle" class="mt-0.5 h-5 w-5 shrink-0 text-amber-500"></i>
+      <div>
+        <p class="text-sm font-bold">Approaching Minimum Threshold ({{ overall.percentage }}%)</p>
+        <p class="mt-0.5 text-xs">You can miss at most <strong>{{ overall.max_missable }}</strong> class(es) while remaining eligible.</p>
+      </div>
+    </div>
+    <a href="{% url 'attendance:calculator' %}" class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700">Simulate Attendance</a>
+  </div>
+  {% endif %}
+
+  <!-- Overall Circular Progress Indicator + Summary Metrics -->
+  <div class="grid gap-6 lg:grid-cols-3">
+    <div class="c360-card flex items-center gap-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div class="relative h-24 w-24 shrink-0">
+        <svg viewBox="0 0 100 100" class="h-24 w-24 -rotate-90">
+          <circle cx="50" cy="50" r="40" fill="none" stroke-width="10" class="stroke-slate-100 dark:stroke-slate-800"></circle>
+          <circle
+            cx="50" cy="50" r="40" fill="none" stroke-width="10" stroke-linecap="round"
+            stroke-dasharray="{{ dash_circumference }}"
+            stroke-dashoffset="{{ dash_offset }}"
+            class="{% if overall.status == 'SHORTAGE' %}stroke-[#EF4444]{% elif overall.status == 'APPROACHING' %}stroke-[#F59E0B]{% else %}stroke-[#10B981]{% endif %}"
+          ></circle>
+        </svg>
+        <div class="absolute inset-0 flex items-center justify-center">
+          <span class="font-display text-lg font-extrabold">{{ overall.percentage }}%</span>
+        </div>
+      </div>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Overall Attendance</p>
+        <p class="mt-1 font-display text-lg font-bold">{{ overall.attended }} / {{ overall.total }} Classes</p>
+        <p class="mt-1 text-xs font-semibold {% if overall.is_eligible %}text-emerald-600 dark:text-emerald-400{% else %}text-red-600 dark:text-red-400{% endif %}">
+          {{ overall.status_label }} (Min {{ overall.threshold }}%)
+        </p>
+        <p class="mt-1 text-[11px] text-slate-400">
+          {% if overall.is_eligible %}Can miss {{ overall.max_missable }} class(es){% else %}Need {{ overall.required_consecutive }} consecutive{% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div class="c360-card grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-4 lg:col-span-2">
+      <div><p class="text-xs text-slate-400">Present</p><p class="mt-1 font-display text-2xl font-bold text-emerald-600">{{ overall.present }}</p></div>
+      <div><p class="text-xs text-slate-400">Approved OD</p><p class="mt-1 font-display text-2xl font-bold text-[#4F46E5]">{{ overall.on_duty }}</p></div>
+      <div><p class="text-xs text-slate-400">Absent</p><p class="mt-1 font-display text-2xl font-bold text-red-500">{{ overall.absent }}</p></div>
+      <div><p class="text-xs text-slate-400">Consec. Absences</p><p class="mt-1 font-display text-2xl font-bold">{{ summary.consecutive_absences }}</p></div>
+    </div>
+  </div>
+
+  <!-- Charts: Trend Line & Subject Bar -->
+  <div class="grid gap-6 lg:grid-cols-2">
+    {% include "components/_chart_card.html" with chart_spec=trend_chart chart_id="stu-att-trend" %}
+    {% include "components/_chart_card.html" with chart_spec=subj_chart chart_id="stu-att-subj" %}
+  </div>
+
+  <!-- Subject-wise Breakdown & Monthly Calendar -->
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h2 class="mb-4 font-display text-base font-bold">Subject-wise Attendance &amp; Eligibility</h2>
+      <div class="space-y-4">
+        {% for s in summary.subjects %}
+        <div class="rounded-xl border border-slate-100 p-4 dark:border-slate-800">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-sm font-semibold">{{ s.subject.code }} — {{ s.subject.name }}</p>
+              <p class="text-xs text-slate-500">{{ s.attended }} / {{ s.total }} counted ({{ s.present }}P, {{ s.on_duty }}OD, {{ s.absent }}A)</p>
+            </div>
+            <div class="text-right">
+              <p class="font-display text-base font-bold {% if not s.is_eligible %}text-red-600{% elif s.status == 'APPROACHING' %}text-amber-600{% else %}text-emerald-600{% endif %}">{{ s.percentage }}%</p>
+              <p class="text-[11px] text-slate-400">
+                {% if s.is_eligible %}Missable: {{ s.max_missable }}{% else %}Need +{{ s.required_consecutive }}{% endif %}
+              </p>
+            </div>
+          </div>
+          <div class="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div class="h-full rounded-full {% if not s.is_eligible %}bg-[#EF4444]{% elif s.status == 'APPROACHING' %}bg-[#F59E0B]{% else %}bg-[#10B981]{% endif %}" style="width: {{ s.percentage_float }}%"></div>
+          </div>
+        </div>
+        {% empty %}
+          {% include "components/_empty_state.html" with empty_title="No subject attendance yet" %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Interactive Monthly Attendance Calendar -->
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-display text-base font-bold">Attendance Calendar • {{ calendar_month_label }}</h2>
+        <form method="get" class="flex items-center gap-2">
+          <input type="month" name="month" value="{{ calendar_month_str }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-950">
+          <button type="submit" class="rounded-lg bg-[#4F46E5] px-3 py-1 text-xs font-semibold text-white">Go</button>
+        </form>
+      </div>
+      <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-400 mb-2">
+        <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+      </div>
+      <div class="grid grid-cols-7 gap-1.5 text-center text-xs">
+        {% for week in calendar_weeks %}
+          {% for cell in week %}
+          <div
+            title="{% if cell.holiday_title %}Holiday: {{ cell.holiday_title }}{% elif cell.records %}{{ cell.records|length }} session(s){% endif %}"
+            class="flex h-12 flex-col items-center justify-center rounded-lg border text-xs {% if not cell.in_month %}border-transparent opacity-30{% elif cell.status == 'PRESENT' %}border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200{% elif cell.status == 'ABSENT' %}border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200{% elif cell.status == 'ON_DUTY' %}border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200{% elif cell.status == 'MIXED' %}border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200{% elif cell.holiday_title %}border-amber-200 bg-amber-50/50 text-amber-700 dark:border-amber-500/20 dark:text-amber-300{% else %}border-slate-100 dark:border-slate-800{% endif %}"
+          >
+            <span class="font-semibold">{{ cell.date.day }}</span>
+            {% if cell.status %}
+              <span class="text-[9px] font-bold">{{ cell.status|slice:":1" }}</span>
+            {% elif cell.holiday_title %}
+              <span class="text-[9px]">Hol</span>
+            {% endif %}
+          </div>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly Breakdown Chart + Smart Alerts -->
+  <div class="grid gap-6 lg:grid-cols-2">
+    {% include "components/_chart_card.html" with chart_spec=monthly_chart chart_id="stu-att-monthly" %}
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h2 class="mb-4 font-display text-base font-bold">Smart Attendance Alerts</h2>
+      <div class="space-y-2.5">
+        {% for al in alerts %}
+        <div class="rounded-xl border border-slate-100 p-3 text-xs dark:border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="font-bold {% if al.alert_type == 'ELIGIBILITY_RESTORED' %}text-emerald-600{% elif al.alert_type == 'APPROACHING_SHORTAGE' %}text-amber-600{% else %}text-red-600{% endif %}">
+              {{ al.get_alert_type_display }}
+            </span>
+            <span class="text-slate-400">{{ al.created_at|date:"M d, H:i" }}</span>
+          </div>
+          <p class="mt-1 text-slate-600 dark:text-slate-300">{% if al.subject %}{{ al.subject.code }}{% else %}Overall Attendance{% endif %}</p>
+        </div>
+        {% empty %}
+          {% include "components/_empty_state.html" with empty_icon="bell" empty_title="No attendance alerts" empty_message="Smart alerts appear automatically if attendance approaches or falls below threshold." %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Present & Absent History -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="font-display text-base font-bold">Present &amp; Absent History</h2>
+      <form method="get" class="flex flex-wrap gap-2 text-xs">
+        <select name="subject" class="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Subjects</option>
+          {% for s in summary.subjects %}<option value="{{ s.subject.pk }}" {% if selected_subject == s.subject.pk|stringformat:"s" %}selected{% endif %}>{{ s.subject.code }}</option>{% endfor %}
+        </select>
+        <select name="status" class="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Statuses</option>
+          {% for val, lbl in status_choices %}<option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="rounded-lg bg-[#4F46E5] px-3 py-1.5 font-semibold text-white">Filter</button>
+      </form>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr><th class="pb-3 pr-4">Date &amp; Period</th><th class="pb-3 pr-4">Subject</th><th class="pb-3 pr-4">Status</th><th class="pb-3 pr-4">Via</th><th class="pb-3 text-right">Correction</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for rec in history_records %}
+          <tr>
+            <td class="py-2.5 pr-4 font-semibold">{{ rec.session.date|date:"M d, Y" }} • P{{ rec.session.period_number }}</td>
+            <td class="py-2.5 pr-4">{{ rec.session.subject.code }} — {{ rec.session.subject.name }}</td>
+            <td class="py-2.5 pr-4">
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if rec.status == 'PRESENT' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% elif rec.status == 'ON_DUTY' %}bg-indigo-50 text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300{% else %}bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300{% endif %}">
+                {{ rec.get_status_display }}
+              </span>
+            </td>
+            <td class="py-2.5 pr-4 text-xs text-slate-500">{{ rec.get_marked_via_display }}</td>
+            <td class="py-2.5 text-right text-xs">
+              {% if request.user.role == 'STUDENT' %}
+                <a href="{% url 'attendance:request_correction' rec.pk %}" class="font-semibold text-[#4F46E5] hover:underline">Request Correction</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="py-6">{% include "components/_empty_state.html" with empty_title="No attendance records yet" %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

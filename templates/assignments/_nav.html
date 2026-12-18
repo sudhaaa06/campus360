@@ -1,0 +1,8 @@
+<div class="mb-5 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 text-xs font-semibold dark:border-slate-800">
+  <a href="{% url 'assignments:list' %}" class="rounded-lg px-3 py-1.5 {% if request.resolver_match.url_name == 'list' or request.resolver_match.url_name == 'detail' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Assignments</a>
+  <a href="{% url 'assignments:materials' %}" class="rounded-lg px-3 py-1.5 {% if request.resolver_match.url_name == 'materials' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Study Materials</a>
+  {% if request.user.is_institutional_admin or request.user.role == 'HOD' or request.user.role == 'FACULTY' %}
+    <a href="{% url 'assignments:create' %}" class="rounded-lg px-3 py-1.5 {% if request.resolver_match.url_name == 'create' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Create Assignment</a>
+    <a href="{% url 'assignments:material_upload' %}" class="rounded-lg px-3 py-1.5 {% if request.resolver_match.url_name == 'material_upload' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Upload Material</a>
+  {% endif %}
+</div>

@@ -1,0 +1,44 @@
+# Python / Virtualenv
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# Django & Local State
+*.log
+*.pot
+*.pyc
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+private_uploads/
+
+# Environment & Local Credentials
+.env
+.env.*
+!.env.example
+.demo-credentials.local.txt
+.demo-scale-credentials.local.txt
+*firebase-adminsdk*.json
+service-account*.json
+.firebase/
+*.pem
+*.key
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Node / Testing Caches
+node_modules/
+.pytest_cache/
+.coverage
+htmlcov/

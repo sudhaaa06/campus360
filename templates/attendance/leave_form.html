@@ -1,0 +1,36 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Apply for Leave — Campus360{% endblock %}
+{% block page_title %}Submit Digital Leave Application{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'attendance:leave_list' as lv_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Digital Leaves" parent_url=lv_url current_label="Apply" %}
+{% endblock %}
+
+{% block content %}
+{% include "attendance/_nav.html" %}
+
+<div class="mx-auto max-w-2xl c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+  <p class="mb-4 text-xs text-slate-500">Approval route: <strong>Student → Class Advisor → HOD</strong>. Overlapping date requests are prevented automatically.</p>
+  <form method="post" enctype="multipart/form-data" data-loading-form class="space-y-4">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700">{{ form.non_field_errors|join:", " }}</div>
+    {% endif %}
+    {% for field in form %}
+    <div>
+      <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{{ field.label }}</label>
+      {{ field }}
+      {% if field.errors %}<p class="mt-1 text-xs text-red-600">{{ field.errors|join:", " }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+      <a href="{% url 'attendance:leave_list' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700">Cancel</a>
+      <button type="submit" data-loading-text="Submitting..." class="rounded-xl bg-[#4F46E5] px-5 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+        <span data-btn-label>Submit Application</span>
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% if request.user.is_authenticated %}
+<nav aria-label="Mobile quick navigation"
+     class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-[#0C1322]/95">
+  <div class="grid grid-cols-5 items-center text-[11px] font-medium">
+    <a href="{% url 'accounts:dashboard_role' role_slug=request.user.dashboard_slug %}"
+       class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400">
+      <i data-lucide="layout-dashboard" class="h-4 w-4"></i>
+      <span class="truncate">Home</span>
+    </a>
+
+    {% if request.user.role == 'STUDENT' or request.user.role == 'PARENT' %}
+    <a href="{% url 'attendance:student_dashboard' %}"
+       class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400">
+      <i data-lucide="calendar-check" class="h-4 w-4"></i>
+      <span class="truncate">Attendance</span>
+    </a>
+    {% else %}
+    <a href="{% url 'academics:timetable' %}"
+       class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400">
+      <i data-lucide="calendar-clock" class="h-4 w-4"></i>
+      <span class="truncate">Timetable</span>
+    </a>
+    {% endif %}
+
+    <a href="{% url 'notifications:index' %}?tab=notifications"
+       class="relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400">
+      <i data-lucide="bell" class="h-4 w-4"></i>
+      <span class="truncate">Alerts</span>
+      {% if unread_notifications_count > 0 %}
+      <span class="c360-tabular absolute right-3 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[9px] font-bold text-white">{{ unread_notifications_count }}</span>
+      {% endif %}
+    </a>
+
+    <a href="{% url 'ai_assistant:workspace' %}"
+       class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400">
+      <i data-lucide="sparkles" class="h-4 w-4"></i>
+      <span class="truncate">Assistant</span>
+    </a>
+
+    <a href="{% url 'accounts:profile' %}"
+       class="flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400">
+      <i data-lucide="user-cog" class="h-4 w-4"></i>
+      <span class="truncate">Profile</span>
+    </a>
+  </div>
+</nav>
+{% endif %}

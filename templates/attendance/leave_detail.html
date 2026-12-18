@@ -1,0 +1,90 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Leave Request Detail — Campus360{% endblock %}
+{% block page_title %}Leave Application • {{ leave.student.register_number }}{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'attendance:leave_list' as lv_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Digital Leaves" parent_url=lv_url current_label=leave.student.register_number %}
+{% endblock %}
+
+{% block content %}
+{% include "attendance/_nav.html" %}
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 lg:col-span-2 space-y-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <span class="rounded-full px-3 py-1 text-xs font-semibold {% if leave.status == 'APPROVED' %}bg-emerald-50 text-emerald-700{% elif leave.status == 'REJECTED' or leave.status == 'CANCELLED' %}bg-red-50 text-red-700{% else %}bg-amber-50 text-amber-700{% endif %}">
+          {{ leave.get_status_display }}
+        </span>
+        <h2 class="mt-2 font-display text-lg font-bold">{{ leave.student.user.full_name }} ({{ leave.student.register_number }})</h2>
+        <p class="text-xs text-slate-500">{{ leave.get_leave_type_display }} • {{ leave.start_date }} to {{ leave.end_date }} ({{ leave.total_days }} day{{ leave.total_days|pluralize }}) • Section {{ leave.section.name }}</p>
+      </div>
+      {% if leave.document %}
+        <a href="{% url 'attendance:leave_document' leave.pk %}" class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700">Download Supporting Document ({{ leave.document_name }})</a>
+      {% endif %}
+    </div>
+
+    <div class="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-950">
+      <p class="text-xs font-semibold text-slate-500">Reason</p>
+      <p class="mt-1">{{ leave.reason }}</p>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 text-xs">
+      <div class="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+        <p class="font-bold">Stage 1: Class Advisor Review</p>
+        <p class="mt-1 text-slate-500">Advisor: {{ leave.class_advisor.user.full_name|default:"Unassigned" }}</p>
+        {% if leave.advisor_reviewed_at %}
+          <p class="mt-1">Reviewed {{ leave.advisor_reviewed_at|date:"M d, Y H:i" }}: {{ leave.advisor_remarks|default:"—" }}</p>
+        {% endif %}
+      </div>
+      <div class="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+        <p class="font-bold">Stage 2: HOD Final Approval</p>
+        <p class="mt-1 text-slate-500">Department: {{ leave.department.code }}</p>
+        {% if leave.hod_reviewed_at %}
+          <p class="mt-1">Reviewed {{ leave.hod_reviewed_at|date:"M d, Y H:i" }}: {{ leave.hod_remarks|default:"—" }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if can_review or can_cancel %}
+    <div class="border-t border-slate-100 pt-4 dark:border-slate-800 space-y-3">
+      {% if can_review %}
+      <form method="post" class="space-y-3 text-xs">
+        {% csrf_token %}
+        <textarea name="remarks" rows="2" placeholder="Reviewer remarks..." class="w-full rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button type="submit" name="action" value="approve" class="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+            {% if leave.status == 'PENDING_ADVISOR' %}Approve &amp; Forward to HOD{% else %}Grant Final HOD Approval{% endif %}
+          </button>
+          <button type="submit" name="action" value="reject" class="rounded-xl border border-red-300 px-4 py-2 font-semibold text-red-600 hover:bg-red-50">Reject</button>
+        </div>
+      </form>
+      {% endif %}
+
+      {% if can_cancel %}
+      <form method="post" data-confirm="Cancel this pending leave application?">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="cancel">
+        <button type="submit" class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Cancel Leave Application</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h3 class="mb-3 font-display text-sm font-bold">Approval Audit History</h3>
+    <ul class="space-y-2.5 text-xs">
+      {% for h in history %}
+      <li class="border-b border-slate-100 pb-2 dark:border-slate-800">
+        <p class="font-semibold">{{ h.action }} → {{ h.to_status }}</p>
+        <p class="text-slate-500">{{ h.actor.full_name|default:"System" }} • {{ h.timestamp|date:"M d, Y H:i" }}</p>
+        {% if h.remarks %}<p class="mt-0.5 text-slate-600 dark:text-slate-300">{{ h.remarks }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

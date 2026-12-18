@@ -1,0 +1,159 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Students — Campus360{% endblock %}
+{% block page_title %}Student Management &amp; Directory{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Students" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <!-- Action Toolbar -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2">
+      {% if request.user.is_institutional_admin %}
+      <a href="{% url 'students:create' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+        <i data-lucide="user-plus" class="h-4 w-4"></i>
+        Add Student
+      </a>
+      <a href="{% url 'students:import' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <i data-lucide="upload" class="h-4 w-4"></i>
+        Bulk CSV Import
+      </a>
+      <a href="?{% if show_archived %}{% else %}archived=1{% endif %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <i data-lucide="archive" class="h-4 w-4"></i>
+        {% if show_archived %}View Active Students{% else %}View Archived{% endif %}
+      </a>
+      {% endif %}
+    </div>
+
+    {% if can_export %}
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'students:export_csv' %}?q={{ search_query|urlencode }}&department={{ selected_department|urlencode }}&semester={{ selected_semester|urlencode }}&status={{ selected_status|urlencode }}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <i data-lucide="file-spreadsheet" class="h-4 w-4 text-emerald-600"></i>
+        Export CSV
+      </a>
+      <a href="{% url 'students:export_pdf' %}?q={{ search_query|urlencode }}&department={{ selected_department|urlencode }}&semester={{ selected_semester|urlencode }}&status={{ selected_status|urlencode }}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <i data-lucide="file-text" class="h-4 w-4 text-red-500"></i>
+        Export PDF
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Search & Multi-Filter Bar -->
+  <form method="get" class="c360-card flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+    <div class="min-w-[200px] flex-1">
+      <label for="stu-q" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Search Name, Email or Register No.</label>
+      <input id="stu-q" type="text" name="q" value="{{ search_query }}" placeholder="Search students..." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+    </div>
+    <div class="w-40">
+      <label for="stu-dept" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Department</label>
+      <select id="stu-dept" name="department" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <option value="">All Depts</option>
+        {% for dept in departments %}
+          <option value="{{ dept.pk }}" {% if selected_department == dept.pk|stringformat:"s" %}selected{% endif %}>{{ dept.code }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="w-32">
+      <label for="stu-sem" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Semester</label>
+      <select id="stu-sem" name="semester" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <option value="">All</option>
+        {% for s in semester_numbers %}
+          <option value="{{ s }}" {% if selected_semester == s|stringformat:"s" %}selected{% endif %}>Sem {{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="w-36">
+      <label for="stu-status" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Status</label>
+      <select id="stu-status" name="status" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <option value="">All</option>
+        {% for val, lbl in status_choices %}
+          <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338CA]">Apply</button>
+    <a href="{% url 'students:list' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-700">Reset</a>
+  </form>
+
+  <!-- Management Table -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr>
+            {% include "components/_sortable_th.html" with field="register_number" label="Register No." %}
+            {% include "components/_sortable_th.html" with field="full_name" label="Student" %}
+            {% include "components/_sortable_th.html" with field="department" label="Department" %}
+            {% include "components/_sortable_th.html" with field="semester" label="Course & Sem" %}
+            {% include "components/_sortable_th.html" with field="status" label="Status" %}
+            <th class="pb-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
+          {% for stu in students %}
+          <tr>
+            <td class="py-3.5 pr-4 font-semibold"><a href="{% url 'students:detail' stu.pk %}" class="text-[#4F46E5] hover:underline dark:text-indigo-400">{{ stu.register_number }}</a></td>
+            <td class="py-3.5 pr-4">
+              <div class="flex items-center gap-2.5">
+                {% if stu.profile_photo %}
+                  <img src="{{ stu.profile_photo.url }}" alt="{{ stu.user.full_name }}" loading="lazy" decoding="async" class="h-8 w-8 rounded-lg object-cover">
+                {% else %}
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-xs font-bold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">{{ stu.user.avatar_initials }}</span>
+                {% endif %}
+                <div>
+                  <p class="font-semibold text-slate-900 dark:text-white">{{ stu.user.full_name }}</p>
+                  <p class="text-xs text-slate-500">{{ stu.user.email }}</p>
+                </div>
+              </div>
+            </td>
+            <td class="py-3.5 pr-4">{{ stu.department.code }}</td>
+            <td class="py-3.5 pr-4">{{ stu.course.code }} • Sem {{ stu.current_semester_number }}</td>
+            <td class="py-3.5 pr-4">
+              {% if stu.is_archived %}
+                <span class="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">Archived</span>
+              {% else %}
+                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{{ stu.get_academic_status_display }}</span>
+              {% endif %}
+            </td>
+            <td class="py-3.5 text-right">
+              <div class="relative inline-block text-left" data-action-menu-container>
+                <button type="button" data-action-menu-btn aria-expanded="false" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                  Actions
+                  <i data-lucide="chevron-down" class="h-3.5 w-3.5"></i>
+                </button>
+                <div data-action-menu class="absolute right-0 z-30 mt-1 hidden w-44 rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-lg dark:border-slate-800 dark:bg-slate-900">
+                  <a href="{% url 'students:detail' stu.pk %}" class="block rounded-lg px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">View Profile</a>
+                  <a href="{% url 'students:id_card' stu.pk %}" class="block rounded-lg px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Digital ID Card</a>
+                  {% if request.user.is_institutional_admin %}
+                    <a href="{% url 'students:edit' stu.pk %}" class="block rounded-lg px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Update Student</a>
+                    <form
+                      method="post"
+                      action="{% url 'students:archive' stu.pk %}"
+                      data-confirm="{% if stu.is_archived %}Restore archived student {{ stu.register_number }} and reactivate login access?{% else %}Archive student {{ stu.register_number }}? Their historical records will be preserved and login disabled.{% endif %}"
+                      data-confirm-title="{% if stu.is_archived %}Restore Student{% else %}Archive Student{% endif %}"
+                    >
+                      {% csrf_token %}
+                      <button type="submit" class="w-full rounded-lg px-3 py-1.5 text-left text-xs font-semibold {% if stu.is_archived %}text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400{% else %}text-red-600 hover:bg-red-50 dark:text-red-400{% endif %}">
+                        {% if stu.is_archived %}Restore Student{% else %}Archive Student{% endif %}
+                      </button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="py-8">{% include "components/_empty_state.html" with empty_icon="graduation-cap" empty_title="No students found" empty_message="No student records matched your current filters or role scope." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "components/_pagination.html" %}
+  </div>
+</div>
+{% endblock %}

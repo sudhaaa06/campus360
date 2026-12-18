@@ -1,0 +1,10 @@
+{% if messages %}
+<script id="campus-server-messages" type="application/json">
+[
+  {% for message in messages %}
+    {"message": "{{ message|escapejs }}", "level": "{% if 'error' in message.tags %}error{% elif 'warning' in message.tags %}warning{% elif 'success' in message.tags %}success{% else %}info{% endif %}"}{% if not forloop.last %},{% endif %}
+  {% endfor %}
+]
+</script>
+{% endif %}
+<div id="campus-toast-container" aria-live="polite" class="pointer-events-none fixed right-4 top-4 z-50 flex w-full max-w-sm flex-col gap-2"></div>

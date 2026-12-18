@@ -1,0 +1,241 @@
+/* Campus360 Enterprise Design System */
+:root {
+  color-scheme: light;
+  --c360-primary: #4F46E5;
+  --c360-primary-hover: #4338CA;
+  --c360-secondary: #6366F1;
+  --c360-bg: #F8FAFC;
+  --c360-surface: #FFFFFF;
+  --c360-text-primary: #0F172A;
+  --c360-text-secondary: #64748B;
+  --c360-sidebar: #0F172A;
+  --c360-dark-bg: #020617;
+  --c360-scrollbar-track: #E2E8F0;
+  --c360-scrollbar-thumb: #94A3B8;
+  accent-color: var(--c360-primary);
+  scrollbar-color: var(--c360-scrollbar-thumb) var(--c360-scrollbar-track);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --c360-bg: #020617;
+  --c360-surface: #0F172A;
+  --c360-text-primary: #F8FAFC;
+  --c360-text-secondary: #94A3B8;
+  --c360-scrollbar-track: #0F172A;
+  --c360-scrollbar-thumb: #475569;
+}
+
+html {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  scroll-behavior: smooth;
+}
+
+h1, h2, h3, .font-display {
+  font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+.c360-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+body, aside, header, .c360-card, input, select, textarea, button, a {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, width 180ms ease;
+}
+
+/* Consistent SaaS Card Dimensions (12px-16px radius, subtle shadow) */
+.c360-card {
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+}
+
+.dark .c360-card {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* Subtle page entrance */
+.c360-page-enter {
+  opacity: 1;
+}
+
+/* Skeleton shimmer */
+@keyframes c360-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.c360-skeleton {
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 25%, rgba(79, 70, 229, 0.12) 50%, rgba(148, 163, 184, 0.14) 75%);
+  background-size: 200% 100%;
+  animation: c360-shimmer 1.4s infinite linear;
+}
+
+/* Collapsed desktop sidebar state */
+@media (min-width: 1024px) {
+  aside.c360-collapsed {
+    width: 4.75rem;
+  }
+  aside.c360-collapsed .c360-sidebar-label,
+  aside.c360-collapsed .c360-submenu,
+  aside.c360-collapsed .c360-nav-chevron,
+  aside.c360-collapsed .c360-logo-text,
+  aside.c360-collapsed .c360-user-meta {
+    display: none !important;
+  }
+  aside.c360-collapsed .c360-nav-link,
+  aside.c360-collapsed .c360-group-btn {
+    justify-content: center;
+    padding-inline: 0.5rem;
+  }
+  aside.c360-collapsed .c360-user-card {
+    justify-content: center;
+    padding: 0.5rem;
+  }
+}
+
+/* Subtle sidebar scrollbar */
+.c360-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--c360-scrollbar-thumb) transparent;
+}
+
+@supports not (scrollbar-color: auto) {
+  .c360-scroll {
+    scrollbar-width: auto;
+  }
+  .c360-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .c360-scroll::-webkit-scrollbar-thumb {
+    background: var(--c360-scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+@keyframes c360-toast-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.c360-toast {
+  animation: c360-toast-in 140ms ease-out forwards;
+}
+
+/* Orbital Architectural Page Loading Screen */
+.c360-loader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1rem;
+  background-color: rgba(248, 250, 252, 0.96);
+  backdrop-filter: blur(8px);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 200ms ease, visibility 200ms ease;
+}
+
+:root.dark .c360-loader-overlay {
+  background-color: rgba(2, 6, 23, 0.96);
+}
+
+.c360-loader-overlay.c360-loader-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.c360-loader-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(79, 70, 229, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(circle at center, black 35%, transparent 80%);
+  -webkit-mask-image: radial-gradient(circle at center, black 35%, transparent 80%);
+}
+
+.c360-loader-glow {
+  position: absolute;
+  width: 24rem;
+  height: 24rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(79, 70, 229, 0.18) 0%, rgba(99, 102, 241, 0.06) 45%, transparent 72%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+:root.dark .c360-loader-glow {
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.24) 0%, rgba(79, 70, 229, 0.08) 45%, transparent 72%);
+}
+
+@keyframes c360-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes c360-spin-reverse {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes c360-crest-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+@keyframes c360-dot-fade {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+@keyframes c360-progress-slide {
+  0% { width: 22%; transform: translateX(-25%); }
+  50% { width: 60%; transform: translateX(42%); }
+  100% { width: 24%; transform: translateX(350%); }
+}
+
+.c360-orbit-slow {
+  animation: c360-spin-reverse 9s linear infinite;
+}
+
+.c360-orbit-fast {
+  animation: c360-spin 1.15s cubic-bezier(0.55, 0.2, 0.45, 0.85) infinite;
+}
+
+.c360-crest-pulse {
+  animation: c360-crest-breathe 2.2s ease-in-out infinite;
+}
+
+.c360-dot-pulse {
+  animation: c360-dot-fade 1.4s ease-in-out infinite;
+}
+
+.c360-loader-bar {
+  animation: c360-progress-slide 1.2s ease-in-out infinite;
+}
+
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--c360-primary);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .c360-card {
+    border: 1px solid CanvasText !important;
+  }
+  [aria-current="page"] {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c360-toast, .c360-skeleton, .c360-orbit-slow, .c360-orbit-fast, .c360-crest-pulse, .c360-dot-pulse, .c360-loader-bar {
+    animation: none !important;
+  }
+  body, aside, header, .c360-card, input, select, textarea, button, a {
+    transition: none !important;
+  }
+}

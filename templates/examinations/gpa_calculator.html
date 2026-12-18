@@ -1,0 +1,107 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}GPA &amp; CGPA Calculator — Campus360{% endblock %}
+{% block page_title %}Configurable Credit-Based GPA &amp; CGPA Calculator{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="GPA & CGPA Calculator" %}
+{% endblock %}
+
+{% block content %}
+{% include "examinations/_nav.html" %}
+
+<div class="grid gap-6 lg:grid-cols-2">
+  <!-- GPA Simulator -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="font-display text-base font-bold">Semester GPA Calculator</h2>
+        <p class="text-xs text-slate-500">Scheme: <strong>{{ active_scheme.name }}</strong> (Max GP {{ active_scheme.max_grade_point }})</p>
+      </div>
+      <span class="rounded-xl bg-indigo-50 px-3 py-1.5 font-display text-lg font-extrabold text-[#4F46E5] dark:bg-indigo-500/15">
+        GPA: {{ gpa_result.gpa }}
+      </span>
+    </div>
+
+    <form method="get" class="mt-4 space-y-3">
+      <div>
+        <label class="mb-1 block text-xs font-semibold">Grading Rule / University Scale</label>
+        <select name="scheme" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+          {% for sc in schemes %}
+            <option value="{{ sc.pk }}" {% if sc.pk == active_scheme.pk %}selected{% endif %}>{{ sc.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="space-y-2">
+        {% for row in gpa_rows %}
+        <div class="grid grid-cols-12 items-center gap-2 text-xs">
+          <div class="col-span-5 truncate font-medium">{{ row.subject|default:"Subject" }}</div>
+          <div class="col-span-3">
+            <input type="number" step="0.5" min="0" name="credits" value="{{ row.credits }}" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950" aria-label="Credits">
+          </div>
+          <div class="col-span-4">
+            <select name="grade" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+              {% for b in bands %}
+                <option value="{{ b.letter_grade }}" {% if b.letter_grade == row.grade %}selected{% endif %}>{{ b.letter_grade }} ({{ b.grade_point }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="flex items-center justify-between pt-2 text-xs">
+        <span class="text-slate-500">Credits Counted: {{ gpa_result.total_credits }} • Earned: {{ gpa_result.earned_credits }}</span>
+        <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white hover:bg-[#4338CA]">Recalculate GPA</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- CGPA Simulator & Grading Scale Legend -->
+  <div class="space-y-6">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-display text-base font-bold">Cumulative CGPA Calculator</h2>
+          <p class="text-xs text-slate-500">Credit-weighted across semesters.</p>
+        </div>
+        <span class="rounded-xl bg-emerald-50 px-3 py-1.5 font-display text-lg font-extrabold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+          CGPA: {{ cgpa_result.cgpa }}
+        </span>
+      </div>
+
+      <form method="get" class="mt-4 space-y-2.5">
+        <input type="hidden" name="scheme" value="{{ active_scheme.pk }}">
+        {% for row in cgpa_rows %}
+        <div class="grid grid-cols-12 items-center gap-2 text-xs">
+          <div class="col-span-4 font-medium">{{ row.label|default:"Semester" }}</div>
+          <div class="col-span-4">
+            <input type="number" step="0.5" min="0" name="sem_credits" value="{{ row.credits }}" placeholder="Credits" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+          </div>
+          <div class="col-span-4">
+            <input type="number" step="0.01" min="0" max="{{ active_scheme.max_grade_point }}" name="sem_sgpa" value="{{ row.sgpa }}" placeholder="SGPA" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+          </div>
+        </div>
+        {% endfor %}
+        <div class="flex items-center justify-between pt-2 text-xs">
+          <span class="text-slate-500">Cumulative Credits: {{ cgpa_result.total_credits }}</span>
+          <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">Calculate CGPA</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <h3 class="mb-2 font-display text-sm font-bold">Configured Grading Scale Bands</h3>
+      <div class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+        {% for b in bands %}
+        <div class="rounded-lg border border-slate-200 p-2 dark:border-slate-800">
+          <p class="font-bold">{{ b.letter_grade }} ({{ b.grade_point }})</p>
+          <p class="text-[11px] text-slate-500">{{ b.min_percentage }}–{{ b.max_percentage }}%</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

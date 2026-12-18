@@ -1,0 +1,59 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Grading Rules &amp; University Scales — Campus360{% endblock %}
+{% block page_title %}Configurable Grading Rules{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Grading Rules" %}
+{% endblock %}
+
+{% block content %}
+{% include "examinations/_nav.html" %}
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h2 class="mb-3 font-display text-base font-bold">New Grading Scheme</h2>
+    <form method="post" class="space-y-3 text-xs">
+      {% csrf_token %}
+      <input type="hidden" name="form_kind" value="scheme">
+      {{ scheme_form.as_p }}
+      <button type="submit" class="w-full rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white">Create Grading Scheme</button>
+    </form>
+  </div>
+
+  <div class="lg:col-span-2 space-y-4">
+    {% for sc in schemes %}
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="font-display text-sm font-bold">{{ sc.name }}</h3>
+          <p class="text-xs text-slate-500">Scope: {{ sc.department.code|default:"Institution Default" }} • Max GP: {{ sc.max_grade_point }}</p>
+        </div>
+      </div>
+
+      <div class="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+        {% for b in sc.bands.all %}
+        <div class="rounded-lg border border-slate-200 p-2 dark:border-slate-800">
+          <p class="font-bold">{{ b.letter_grade }} ({{ b.grade_point }})</p>
+          <p class="text-[11px] text-slate-500">{{ b.min_percentage }}–{{ b.max_percentage }}% • {{ b.is_pass|yesno:"Pass,Fail" }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      <form method="post" class="mt-4 grid gap-2 border-t border-slate-100 pt-3 text-xs sm:grid-cols-6 dark:border-slate-800">
+        {% csrf_token %}
+        <input type="hidden" name="form_kind" value="band">
+        <input type="hidden" name="scheme_id" value="{{ sc.pk }}">
+        <input type="text" name="letter_grade" placeholder="Grade (A+)" required class="rounded-lg border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-950">
+        <input type="number" step="0.1" name="grade_point" placeholder="GP (9.0)" required class="rounded-lg border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-950">
+        <input type="number" step="0.01" name="min_percentage" placeholder="Min %" required class="rounded-lg border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-950">
+        <input type="number" step="0.01" name="max_percentage" placeholder="Max %" required class="rounded-lg border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-950">
+        <label class="inline-flex items-center gap-1"><input type="checkbox" name="is_pass" checked> Pass</label>
+        <input type="hidden" name="display_order" value="{{ sc.bands.count|add:1 }}">
+        <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1 font-semibold text-white dark:bg-[#4F46E5]">Add Band</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

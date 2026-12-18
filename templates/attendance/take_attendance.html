@@ -1,0 +1,142 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Take Attendance — Campus360{% endblock %}
+{% block page_title %}Mark Class Attendance{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Take Attendance" %}
+{% endblock %}
+
+{% block content %}
+{% include "attendance/_nav.html" %}
+
+<div class="space-y-6">
+  <!-- Step 1: Select Class & Period -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Select Class Session</h2>
+    <form method="get" class="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {% for field in select_form %}
+      {% if field.name != 'topic' %}
+      <div>
+        <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{{ field.label }}</label>
+        {{ field }}
+      </div>
+      {% endif %}
+      {% endfor %}
+      <div class="sm:col-span-3 lg:col-span-6 flex justify-end">
+        <button type="submit" class="rounded-xl bg-[#4F46E5] px-5 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+          Load Enrolled Students
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Step 2: Enrolled Student Register -->
+  {% if selected_section and selected_subject %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
+      <div>
+        <h3 class="font-display text-base font-bold text-slate-900 dark:text-white">
+          {{ selected_section.name }} • {{ selected_subject.code }} — {{ selected_subject.name }}
+        </h3>
+        <p class="mt-0.5 text-xs text-slate-500">
+          Date: {{ selected_date }} • Period {{ selected_period }}
+          {% if existing_session %} • <span class="font-semibold text-amber-600">Editing Existing Session</span>{% endif %}
+        </p>
+      </div>
+      <button
+        type="button"
+        id="c360-mark-all-present"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+      >
+        <i data-lucide="check-check" class="h-4 w-4"></i>
+        Mark All Present
+      </button>
+    </div>
+
+    {% if roster_rows %}
+    <form method="post" data-loading-form class="mt-4 space-y-4">
+      {% csrf_token %}
+      <input type="hidden" name="department" value="{{ selected_department|default:selected_section.course.department_id }}">
+      <input type="hidden" name="semester" value="{{ selected_semester|default:selected_section.semester_id }}">
+      <input type="hidden" name="section" value="{{ selected_section.pk }}">
+      <input type="hidden" name="subject" value="{{ selected_subject.pk }}">
+      <input type="hidden" name="date" value="{{ selected_date }}">
+      <input type="hidden" name="period_number" value="{{ selected_period }}">
+
+      <div>
+        <label for="att-topic" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Lecture Topic (Optional)</label>
+        <input id="att-topic" type="text" name="topic" value="{{ existing_session.topic|default:'' }}" placeholder="e.g., Unit 3 - Normalization & Indexing" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+          <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <tr><th class="pb-3 pr-4">Register No.</th><th class="pb-3 pr-4">Student Name</th><th class="pb-3 pr-4">Attendance Status</th><th class="pb-3">Remarks</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for row in roster_rows %}
+            <tr>
+              <td class="py-3 pr-4 font-semibold">{{ row.student.register_number }}</td>
+              <td class="py-3 pr-4 font-medium">{{ row.student.user.full_name }}</td>
+              <td class="py-3 pr-4">
+                <div class="flex flex-wrap gap-2">
+                  {% for val, lbl in status_choices %}
+                  <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium dark:border-slate-700">
+                    <input
+                      type="radio"
+                      name="status_{{ row.student.pk }}"
+                      value="{{ val }}"
+                      data-status-radio="{{ val }}"
+                      {% if row.status == val %}checked{% endif %}
+                      class="h-3.5 w-3.5 text-[#4F46E5]"
+                    >
+                    <span>{{ lbl }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
+              </td>
+              <td class="py-3">
+                <input type="text" name="remarks_{{ row.student.pk }}" value="{{ row.remarks }}" placeholder="Optional note" class="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-950">
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+        <button type="submit" data-loading-text="Saving Attendance..." class="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#4338CA]">
+          <span data-btn-label>Save Attendance Register</span>
+        </button>
+      </div>
+    </form>
+    {% else %}
+      <div class="mt-4">{% include "components/_empty_state.html" with empty_icon="users" empty_title="No enrolled students in this section" empty_message="Enroll students into this section under Academic Management before marking attendance." %}</div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  form select, form input[type="date"], form input[type="number"] {
+    width: 100%; border-radius: 0.75rem; border: 1px solid #CBD5E1; padding: 0.5rem 0.75rem; font-size: 0.875rem; background: #fff; color: #0F172A;
+  }
+  .dark form select, .dark form input[type="date"], .dark form input[type="number"] {
+    border-color: #334155; background: #020617; color: #F8FAFC;
+  }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById("c360-mark-all-present")?.addEventListener("click", () => {
+    document.querySelectorAll("input[data-status-radio='PRESENT']").forEach((radio) => {
+      radio.checked = true;
+    });
+    window.Campus360?.showToast("Marked all enrolled students as Present", "success");
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}System Settings — Campus360{% endblock %}
+{% block page_title %}System Configuration &amp; Feature Controls{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="System Settings" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500">Active Academic Year</p>
+      <p class="mt-1.5 font-display text-xl font-bold text-slate-900 dark:text-white">{{ active_year.label|default:"Not Set" }}</p>
+      <a href="{% url 'academics:overview' %}" class="mt-2 inline-block text-xs font-semibold text-[#4F46E5] hover:underline">Manage Term →</a>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500">Active Semester</p>
+      <p class="mt-1.5 font-display text-xl font-bold text-slate-900 dark:text-white">{{ active_semester.name|default:"Not Set" }}</p>
+      <a href="{% url 'academics:overview' %}#semester" class="mt-2 inline-block text-xs font-semibold text-[#4F46E5] hover:underline">Switch Semester →</a>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500">Min Attendance Threshold</p>
+      <p class="c360-tabular mt-1.5 font-display text-xl font-bold text-slate-900 dark:text-white">{{ attendance_config.minimum_percentage|default:75 }}%</p>
+      <a href="{% url 'attendance:settings' %}" class="mt-2 inline-block text-xs font-semibold text-[#4F46E5] hover:underline">Configure Rules →</a>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium text-slate-500">Gemini AI &amp; Runtime</p>
+      <p class="mt-1.5 font-display text-xl font-bold text-slate-900 dark:text-white">{% if gemini_configured %}Connected{% else %}Local Fallback{% endif %}</p>
+      <p class="mt-2 text-xs text-slate-500">Lang: {{ language_code }} • Redis: {{ redis_enabled|yesno:"On,Off" }}</p>
+    </div>
+  </div>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h2 class="font-display text-base font-bold text-slate-900 dark:text-white">Optional Feature Flags</h2>
+    <p class="mt-1 text-xs text-slate-500">Disabled optional modules are safely deactivated without removing historical database records.</p>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+      {% for flag, enabled in feature_flags.items %}
+      <div class="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ flag }}</span>
+        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if enabled %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400{% endif %}">
+          {{ enabled|yesno:"Enabled,Disabled" }}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="font-display text-base font-bold text-slate-900 dark:text-white">Firebase &amp; Cloud Firestore Integration</h2>
+        <p class="mt-1 text-xs text-slate-500">Server-side Cloud Firestore sync &amp; Web SDK metadata loaded safely from environment settings.</p>
+      </div>
+      <span class="rounded-full px-2.5 py-1 text-xs font-bold {% if firebase_status.enabled %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400{% endif %}">
+        {{ firebase_status.enabled|yesno:"Enabled,Disabled" }}
+      </span>
+    </div>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+      <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <p class="text-slate-500">Project ID</p>
+        <p class="mt-1 font-semibold text-slate-900 dark:text-white">{{ firebase_status.project_id|default:"Not Set" }}</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <p class="text-slate-500">Firestore Database</p>
+        <p class="mt-1 font-semibold text-slate-900 dark:text-white">{{ firebase_status.database_id }}</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <p class="text-slate-500">Web SDK Env</p>
+        <p class="mt-1 font-semibold text-slate-900 dark:text-white">{{ firebase_status.web_configured|yesno:"Configured,Missing Keys" }}</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <p class="text-slate-500">Server Credentials &amp; SDK</p>
+        <p class="mt-1 font-semibold text-slate-900 dark:text-white">
+          SDK {{ firebase_status.sdk_installed|yesno:"Ready,Missing" }} • Creds {{ firebase_status.credentials_configured|yesno:"Set,Not Set" }}
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

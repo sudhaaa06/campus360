@@ -1,0 +1,18 @@
+<div class="c360-card rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+  <div class="mb-4 flex items-center justify-between gap-2">
+    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">{{ chart_spec.title }}</h2>
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-400">
+      <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+      PostgreSQL Live
+    </span>
+  </div>
+  {{ chart_spec|json_script:chart_id }}
+  <div class="relative h-64">
+    {% if chart_spec.labels %}
+      <div data-chart-skeleton class="c360-skeleton absolute inset-0 rounded-xl"></div>
+      <canvas data-chart-source="{{ chart_id }}"></canvas>
+    {% else %}
+      {% include "components/_empty_state.html" with empty_icon="bar-chart-3" empty_title="No chart data yet" empty_message="No matching database records exist in your current scope." %}
+    {% endif %}
+  </div>
+</div>

@@ -1,0 +1,266 @@
+{% extends "base_auth.html" %}
+
+{% block title %}Sign In — Campus360{% endblock %}
+
+{% block auth_content %}
+<div class="space-y-6">
+  <div>
+    <h2 class="font-display text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+      Sign in to Campus360
+    </h2>
+    <p class="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+      Access your institutional workspace with email credentials or Google Sign-In.
+    </p>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300">
+      {% for error in form.non_field_errors %}
+        <p>{{ error }}</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div id="campus-google-error" role="alert" class="hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300"></div>
+
+  <form method="post" action="{% url 'accounts:login' %}" data-loading-form class="space-y-4">
+    {% csrf_token %}
+    {% if next_url %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+    {% endif %}
+
+    <div>
+      <label for="id_email" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+        Institutional Email
+      </label>
+      <div class="relative mt-1.5">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+          <i data-lucide="mail" class="h-4 w-4"></i>
+        </span>
+        <input
+          id="id_email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          required
+          value="{{ form.email.value|default:'' }}"
+          placeholder="name@campus360.edu"
+          class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+        >
+      </div>
+      {% if form.email.errors %}
+        <p class="mt-1 text-xs text-red-600">{{ form.email.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between">
+        <label for="id_password" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+          Password
+        </label>
+        <a href="{% url 'accounts:password_reset' %}" class="text-xs font-semibold text-[#4F46E5] hover:underline dark:text-indigo-400">
+          Forgot password?
+        </a>
+      </div>
+      <div class="relative mt-1.5">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+          <i data-lucide="lock" class="h-4 w-4"></i>
+        </span>
+        <input
+          id="id_password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          placeholder="Enter your password"
+          class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-11 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+        >
+        <button
+          type="button"
+          data-password-toggle="id_password"
+          aria-label="Show password"
+          aria-pressed="false"
+          class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+        >
+          <i data-lucide="eye" data-eye="open" class="h-4 w-4"></i>
+          <i data-lucide="eye-off" data-eye="closed" class="hidden h-4 w-4"></i>
+        </button>
+      </div>
+      {% if form.password.errors %}
+        <p class="mt-1 text-xs text-red-600">{{ form.password.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <div class="flex items-center justify-between pt-0.5">
+      <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <input
+          id="id_remember_me"
+          name="remember_me"
+          type="checkbox"
+          {% if form.remember_me.value|default:True %}checked{% endif %}
+          class="h-4 w-4 rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5] dark:border-slate-700 dark:bg-slate-900"
+        >
+        <span>Keep me signed in</span>
+      </label>
+      <span class="text-[11px] text-slate-400">Protected session</span>
+    </div>
+
+    <button
+      type="submit"
+      data-loading-text="Signing in..."
+      class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#4F46E5] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#4338CA] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40"
+    >
+      <span data-btn-label>Sign In</span>
+      <i data-lucide="arrow-right" class="h-4 w-4"></i>
+    </button>
+  </form>
+
+  {% if google_signin_enabled %}
+  <div class="relative py-1">
+    <div class="absolute inset-0 flex items-center" aria-hidden="true">
+      <div class="w-full border-t border-slate-200 dark:border-slate-800"></div>
+    </div>
+    <div class="relative flex justify-center text-xs">
+      <span class="bg-[#F8FAFC] px-3 font-medium text-slate-500 dark:bg-[#020617] dark:text-slate-400">
+        or continue with
+      </span>
+    </div>
+  </div>
+
+  <div>
+    <button
+      id="campus-google-signin-btn"
+      type="button"
+      data-google-login-url="{% url 'accounts:google_login' %}"
+      class="inline-flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+    >
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/>
+        <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.9 9.7 6.5 12 6.5c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 8.2 2.5 4.9 4.6 3.6 7.4z"/>
+        <path fill="#FBBC05" d="M12 21.5c2.5 0 4.7-.8 6.3-2.3l-3-2.4c-.8.6-1.9 1-3.3 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.4 2.9 4.7 5.3 8.8 5.3z"/>
+        <path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2.1 3.1l3 2.4c1.8-1.6 2.8-4.1 2.8-7.8z"/>
+      </svg>
+      <span id="campus-google-btn-label">Sign in with Google</span>
+    </button>
+    <p class="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
+      Your verified Google email must match a registered Campus360 institutional account.
+    </p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if google_signin_enabled %}
+{{ firebase_web_config|json_script:"campus-firebase-web-config" }}
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+
+  const cfgEl = document.getElementById("campus-firebase-web-config");
+  const googleBtn = document.getElementById("campus-google-signin-btn");
+  const googleLabel = document.getElementById("campus-google-btn-label");
+  const errorBox = document.getElementById("campus-google-error");
+
+  function getCsrfToken() {
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    if (match) return decodeURIComponent(match[1]);
+    const hidden = document.querySelector("input[name='csrfmiddlewaretoken']");
+    return hidden ? hidden.value : "";
+  }
+
+  function showGoogleError(message) {
+    if (!errorBox) return;
+    errorBox.textContent = message;
+    errorBox.classList.remove("hidden");
+  }
+
+  async function completeDjangoGoogleLogin(user, accessToken = "") {
+    const idToken = await user.getIdToken();
+    const rememberEl = document.getElementById("id_remember_me");
+    const verifyUrl = googleBtn.getAttribute("data-google-login-url");
+
+    const resp = await fetch(verifyUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken(),
+      },
+      body: JSON.stringify({
+        idToken,
+        accessToken,
+        remember_me: rememberEl ? rememberEl.checked : true,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.redirect_url) {
+      showGoogleError(data.error || "Google Sign-In failed. Ensure your Google email is registered in Campus360.");
+      return false;
+    }
+    window.location.href = data.redirect_url;
+    return true;
+  }
+
+  if (cfgEl && googleBtn) {
+    if (window.location.hostname === "127.0.0.1") {
+      const target = window.location.href.replace("://127.0.0.1", "://localhost");
+      window.location.replace(target);
+    }
+
+    const firebaseConfig = JSON.parse(cfgEl.textContent || "{}");
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+    provider.addScope("email");
+    provider.addScope("profile");
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    // Complete redirect fallback flow if popup was blocked previously
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (result && result.user) {
+          if (googleLabel) googleLabel.textContent = "Signing you in...";
+          googleBtn.disabled = true;
+          const cred = GoogleAuthProvider.credentialFromResult(result);
+          await completeDjangoGoogleLogin(result.user, cred?.accessToken || "");
+        }
+      })
+      .catch((err) => {
+        if (err && err.message) showGoogleError(err.message);
+      });
+
+    googleBtn.addEventListener("click", async () => {
+      if (errorBox) errorBox.classList.add("hidden");
+      if (window.location.hostname === "127.0.0.1") {
+        window.location.replace(window.location.href.replace("://127.0.0.1", "://localhost"));
+        return;
+      }
+      googleBtn.disabled = true;
+      if (googleLabel) googleLabel.textContent = "Connecting to Google...";
+
+      try {
+        const result = await signInWithPopup(auth, provider);
+        const cred = GoogleAuthProvider.credentialFromResult(result);
+        await completeDjangoGoogleLogin(result.user, cred?.accessToken || "");
+      } catch (err) {
+        const code = err && err.code ? String(err.code) : "";
+        if (code === "auth/popup-blocked") {
+          await signInWithRedirect(auth, provider);
+          return;
+        }
+        if (code === "auth/popup-closed-by-user") {
+          showGoogleError("Google sign-in window was closed before completing authentication.");
+        } else if (code === "auth/unauthorized-domain") {
+          window.location.replace(window.location.href.replace("://127.0.0.1", "://localhost"));
+        } else {
+          showGoogleError((err && err.message) || "Unable to complete Google Sign-In.");
+        }
+      } finally {
+        googleBtn.disabled = false;
+        if (googleLabel) googleLabel.textContent = "Sign in with Google";
+      }
+    });
+  }
+</script>
+{% endif %}
+{% endblock %}

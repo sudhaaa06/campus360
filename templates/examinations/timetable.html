@@ -1,0 +1,51 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Examination Timetable — Campus360{% endblock %}
+{% block page_title %}Examination Timetable{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Timetable" %}
+{% endblock %}
+
+{% block content %}
+{% include "examinations/_nav.html" %}
+
+<div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+      <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <tr>
+          <th class="pb-3 pr-4">Exam Date</th>
+          <th class="pb-3 pr-4">Session Time</th>
+          <th class="pb-3 pr-4">Subject</th>
+          <th class="pb-3 pr-4">Examination</th>
+          <th class="pb-3 pr-4">Section</th>
+          <th class="pb-3 pr-4">Venue</th>
+          <th class="pb-3">Results</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for ex in exams %}
+        <tr>
+          <td class="py-3 pr-4 font-semibold">{{ ex.exam_date }}</td>
+          <td class="py-3 pr-4 text-xs">{% if ex.start_time %}{{ ex.start_time|time:"H:i" }} – {{ ex.end_time|time:"H:i"|default:"" }}{% else %}TBA{% endif %}</td>
+          <td class="py-3 pr-4 text-xs font-semibold">{{ ex.subject.code }} — {{ ex.subject.name }}</td>
+          <td class="py-3 pr-4 text-xs">{{ ex.title }} ({{ ex.get_exam_type_display }})</td>
+          <td class="py-3 pr-4 text-xs">{{ ex.section.name }}</td>
+          <td class="py-3 pr-4 text-xs">{{ ex.venue|default:"Main Exam Hall" }}</td>
+          <td class="py-3 text-xs">
+            {% if ex.result_status == 'PUBLISHED' %}
+              <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Published</span>
+            {% else %}
+              <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Pending Publication</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="py-6">{% include "components/_empty_state.html" with empty_title="No examinations scheduled" empty_desc="Upcoming internal and semester examinations will appear here once scheduled." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

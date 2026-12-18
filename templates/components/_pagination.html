@@ -1,0 +1,15 @@
+{% if is_paginated %}
+<nav aria-label="Pagination" class="mt-5 flex items-center justify-between border-t border-slate-200 pt-4 text-sm dark:border-slate-800">
+  <p class="text-slate-500 dark:text-slate-400">
+    Page <span class="font-semibold text-slate-900 dark:text-white">{{ page_obj.number }}</span> of {{ page_obj.paginator.num_pages }}
+  </p>
+  <div class="flex items-center gap-2">
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_role %}&role={{ selected_role|urlencode }}{% endif %}{% if selected_status %}&status={{ selected_status|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}{% if current_sort %}&sort={{ current_sort|urlencode }}&dir={{ current_dir|urlencode }}{% endif %}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Previous</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_role %}&role={{ selected_role|urlencode }}{% endif %}{% if selected_status %}&status={{ selected_status|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}{% if current_sort %}&sort={{ current_sort|urlencode }}&dir={{ current_dir|urlencode }}{% endif %}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Next</a>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

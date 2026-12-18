@@ -1,0 +1,131 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Faculty Management — Campus360{% endblock %}
+{% block page_title %}Faculty Management &amp; Availability{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Faculty" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  {% if request.user.is_institutional_admin %}
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex gap-2">
+      <a href="{% url 'faculty:create' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+        <i data-lucide="user-plus" class="h-4 w-4"></i>
+        Add Faculty
+      </a>
+      <a href="?{% if show_archived %}{% else %}archived=1{% endif %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <i data-lucide="archive" class="h-4 w-4"></i>
+        {% if show_archived %}View Active Faculty{% else %}View Archived{% endif %}
+      </a>
+    </div>
+    <a href="{% url 'academics:allocations' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+      <i data-lucide="book-open-check" class="h-4 w-4"></i>
+      Subject Allocations
+    </a>
+  </div>
+  {% endif %}
+
+  <form method="get" class="c360-card flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+    <div class="min-w-[200px] flex-1">
+      <label for="fac-q" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Search Faculty</label>
+      <input id="fac-q" type="text" name="q" value="{{ search_query }}" placeholder="Search by name, employee ID, designation..." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+    </div>
+    <div class="w-40">
+      <label for="fac-dept" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Department</label>
+      <select id="fac-dept" name="department" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <option value="">All Depts</option>
+        {% for dept in departments %}
+          <option value="{{ dept.pk }}" {% if selected_department == dept.pk|stringformat:"s" %}selected{% endif %}>{{ dept.code }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="w-40">
+      <label for="fac-avail" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Availability</label>
+      <select id="fac-avail" name="availability" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <option value="">All</option>
+        {% for val, lbl in availability_choices %}
+          <option value="{{ val }}" {% if selected_availability == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338CA]">Apply</button>
+    <a href="{% url 'faculty:list' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-700">Reset</a>
+  </form>
+
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr>
+            {% include "components/_sortable_th.html" with field="employee_id" label="Employee ID" %}
+            {% include "components/_sortable_th.html" with field="full_name" label="Faculty" %}
+            {% include "components/_sortable_th.html" with field="department" label="Department" %}
+            {% include "components/_sortable_th.html" with field="designation" label="Designation" %}
+            {% include "components/_sortable_th.html" with field="experience" label="Exp (Yrs)" %}
+            {% include "components/_sortable_th.html" with field="availability" label="Availability" %}
+            <th class="pb-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
+          {% for fac in faculty_members %}
+          <tr>
+            <td class="py-3.5 pr-4 font-semibold"><a href="{% url 'faculty:detail' fac.pk %}" class="text-[#4F46E5] hover:underline dark:text-indigo-400">{{ fac.employee_id }}</a></td>
+            <td class="py-3.5 pr-4">
+              <p class="font-semibold text-slate-900 dark:text-white">{{ fac.user.full_name }}</p>
+              <p class="text-xs text-slate-500">{{ fac.user.email }}</p>
+            </td>
+            <td class="py-3.5 pr-4">{{ fac.department.code }}</td>
+            <td class="py-3.5 pr-4">
+              <p>{{ fac.designation }}</p>
+              <p class="text-xs text-slate-400">{{ fac.qualification|default:"—" }}</p>
+            </td>
+            <td class="py-3.5 pr-4">{{ fac.experience_years }} yrs</td>
+            <td class="py-3.5 pr-4">
+              {% if fac.is_archived %}
+                <span class="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">Archived</span>
+              {% else %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if fac.availability_status == 'AVAILABLE' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% elif fac.availability_status == 'IN_CLASS' %}bg-indigo-50 text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300{% else %}bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300{% endif %}">
+                  {{ fac.get_availability_status_display }}
+                </span>
+              {% endif %}
+            </td>
+            <td class="py-3.5 text-right">
+              <div class="relative inline-block text-left" data-action-menu-container>
+                <button type="button" data-action-menu-btn aria-expanded="false" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                  Actions
+                  <i data-lucide="chevron-down" class="h-3.5 w-3.5"></i>
+                </button>
+                <div data-action-menu class="absolute right-0 z-30 mt-1 hidden w-44 rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-lg dark:border-slate-800 dark:bg-slate-900">
+                  <a href="{% url 'faculty:detail' fac.pk %}" class="block rounded-lg px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">View Profile</a>
+                  {% if request.user.is_institutional_admin %}
+                    <a href="{% url 'faculty:edit' fac.pk %}" class="block rounded-lg px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Update Faculty</a>
+                    <form
+                      method="post"
+                      action="{% url 'faculty:archive' fac.pk %}"
+                      data-confirm="{% if fac.is_archived %}Restore faculty {{ fac.employee_id }}?{% else %}Archive faculty {{ fac.employee_id }} and deactivate account access?{% endif %}"
+                      data-confirm-title="{% if fac.is_archived %}Restore Faculty{% else %}Archive Faculty{% endif %}"
+                    >
+                      {% csrf_token %}
+                      <button type="submit" class="w-full rounded-lg px-3 py-1.5 text-left text-xs font-semibold {% if fac.is_archived %}text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400{% else %}text-red-600 hover:bg-red-50 dark:text-red-400{% endif %}">
+                        {% if fac.is_archived %}Restore Faculty{% else %}Archive Faculty{% endif %}
+                      </button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7" class="py-8">{% include "components/_empty_state.html" with empty_icon="briefcase" empty_title="No faculty found" empty_message="No faculty profiles matched your current filters or role scope." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "components/_pagination.html" %}
+  </div>
+</div>
+{% endblock %}

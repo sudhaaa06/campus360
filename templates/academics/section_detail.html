@@ -1,0 +1,56 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Section {{ section.name }} — Campus360{% endblock %}
+{% block page_title %}Section {{ section.name }} ({{ section.course.code }}){% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:overview' as acad_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Academics" parent_url=acad_url current_label=section.name %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="font-display text-xl font-bold">{{ section.name }} — {{ section.course.name }}</h2>
+        <p class="mt-1 text-sm text-slate-500">{{ section.semester.name }} • Batch {{ section.batch_label }} • Advisor: {{ section.class_advisor.user.full_name|default:"TBD" }}</p>
+      </div>
+      <a href="{% url 'academics:overview' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-700">Back</a>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h3 class="mb-4 font-display text-base font-bold">Assigned Faculty &amp; Subjects</h3>
+      <ul class="space-y-3">
+        {% for assign in assignments %}
+        <li class="rounded-xl border border-slate-200 p-3.5 text-sm dark:border-slate-800">
+          <p class="font-semibold">{{ assign.subject.code }} — {{ assign.subject.name }}</p>
+          <p class="text-xs text-slate-500">{{ assign.faculty.user.full_name }} ({{ assign.faculty.employee_id }})</p>
+        </li>
+        {% empty %}
+        <li class="text-sm text-slate-500">No subject mappings in your scope.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h3 class="mb-4 font-display text-base font-bold">Enrolled Students</h3>
+      <ul class="space-y-3">
+        {% for enr in enrollments %}
+        <li class="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 text-sm dark:border-slate-800">
+          <div>
+            <a href="{% url 'students:detail' enr.student.pk %}" class="font-semibold text-[#4F46E5] hover:underline dark:text-indigo-400">{{ enr.student.user.full_name }}</a>
+            <p class="text-xs text-slate-500">{{ enr.student.register_number }}</p>
+          </div>
+          <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{{ enr.get_status_display }}</span>
+        </li>
+        {% empty %}
+        <li class="text-sm text-slate-500">No enrollments visible in your scope.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

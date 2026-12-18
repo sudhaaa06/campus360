@@ -1,0 +1,90 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Placement Analytics &amp; Drives — Campus360{% endblock %}
+{% block page_title %}Interactive Placement Analytics &amp; Drives{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Placements" %}
+{% endblock %}
+
+{% block content %}
+{% include "placements/_nav.html" %}
+
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap gap-2">
+      {% if can_manage %}
+      <a href="{% url 'placements:companies' %}" class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold dark:border-slate-700">+ Add Company</a>
+      <a href="{% url 'placements:drive_create' %}" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">+ Publish Job Opportunity</a>
+      {% endif %}
+    </div>
+    <div class="flex gap-2">
+      <a href="{% url 'placements:export_report' 'csv' %}" class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold dark:border-slate-700">Export Selections CSV</a>
+      <a href="{% url 'placements:export_report' 'pdf' %}" class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white dark:bg-[#4F46E5]">Placement PDF Report</a>
+    </div>
+  </div>
+
+  <!-- Analytics KPIs with clear definitions -->
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" title="{{ analytics.definitions.total_companies }}">
+      <p class="text-[11px] font-medium text-slate-500">Total Companies</p>
+      <p class="mt-1 font-display text-2xl font-extrabold">{{ analytics.total_companies }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" title="{{ analytics.definitions.registered_candidates }}">
+      <p class="text-[11px] font-medium text-slate-500">Registered Candidates</p>
+      <p class="mt-1 font-display text-2xl font-extrabold">{{ analytics.registered_candidates }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" title="{{ analytics.definitions.eligible_candidates }}">
+      <p class="text-[11px] font-medium text-slate-500">Eligible Candidates</p>
+      <p class="mt-1 font-display text-2xl font-extrabold text-[#4F46E5]">{{ analytics.eligible_candidates }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" title="{{ analytics.definitions.students_placed }}">
+      <p class="text-[11px] font-medium text-slate-500">Students Placed</p>
+      <p class="mt-1 font-display text-2xl font-extrabold text-emerald-600">{{ analytics.students_placed }}</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" title="{{ analytics.definitions.placement_percentage }}">
+      <p class="text-[11px] font-medium text-slate-500">Placement %</p>
+      <p class="mt-1 font-display text-2xl font-extrabold text-emerald-600">{{ analytics.placement_percentage }}%</p>
+    </div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" title="{{ analytics.definitions.average_salary_lpa }}">
+      <p class="text-[11px] font-medium text-slate-500">Avg Package</p>
+      <p class="mt-1 font-display text-2xl font-extrabold">{{ analytics.average_salary_lpa }} LPA</p>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="grid gap-6 lg:grid-cols-2">
+    {% include "components/_chart_card.html" with chart_spec=dept_placement_chart chart_id="plc-dept-placements" title="Department-Wise Registrations & Placements" %}
+    {% include "components/_chart_card.html" with chart_spec=dept_salary_chart chart_id="plc-dept-salary" title="Average Salary Package by Department (LPA)" %}
+  </div>
+
+  <!-- Published Drives -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h2 class="mb-4 font-display text-base font-bold">Active Job Opportunities &amp; Recruitment Drives</h2>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr><th class="pb-3 pr-4">Company &amp; Role</th><th class="pb-3 pr-4">Package</th><th class="pb-3 pr-4">Eligibility Rules</th><th class="pb-3 pr-4">Deadline</th><th class="pb-3 pr-4">Applications</th><th class="pb-3 text-right">Action</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for d in drives %}
+          <tr>
+            <td class="py-3 pr-4">
+              <p class="font-bold">{{ d.company.name }} — {{ d.job_title }}</p>
+              <p class="text-xs text-slate-500">{{ d.job_location }}</p>
+            </td>
+            <td class="py-3 pr-4 font-semibold text-emerald-600">{{ d.salary_package_lpa }} LPA</td>
+            <td class="py-3 pr-4 text-xs">Min CGPA {{ d.minimum_cgpa }} • Max Arrears {{ d.max_active_arrears }}</td>
+            <td class="py-3 pr-4 text-xs">{{ d.application_deadline|date:"M d, Y H:i" }}</td>
+            <td class="py-3 pr-4 text-xs font-bold">{{ d.applications.count }}</td>
+            <td class="py-3 text-right"><a href="{% url 'placements:drive_detail' d.pk %}" class="text-xs font-semibold text-[#4F46E5] hover:underline">Manage &amp; Shortlist</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="py-6">{% include "components/_empty_state.html" with empty_title="No active placement drives" empty_desc="Publish a recruitment opportunity to run automated eligibility screening." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

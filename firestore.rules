@@ -1,0 +1,150 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following Cloud Firestore structures
+// synced from the Campus360 Django backend via the Admin/Server SDK:
+//
+// Collection: announcements/{announcementId}
+// Document ID: UUID string matching Django Announcement.pk
+// Access: Public read-only ONLY when is_active == true; all client writes denied.
+// Fields:
+//   - id: string (optional/required on sync, 1-64 chars) - Django announcement UUID
+//   - title: string (required, 1-200 chars) - Announcement headline
+//   - body: string (required, 0-10000 chars) - Announcement body text
+//   - category: string (optional, 1-32 chars) - Announcement category (e.g. GENERAL, ACADEMIC, EXAM, PLACEMENT, URGENT)
+//   - target_role: string (optional, 0-32 chars) - Target institutional role or ALL
+//   - is_active: bool (required) - Whether announcement is publicly active
+//   - published_at: string | timestamp (required) - ISO 8601 datetime string or Firestore timestamp
+//
+// Collection: notifications_feed/{userId}/items/{notificationId}
+// Document ID: UUID string matching Django Notification.pk
+// Access: Strictly private to authenticated owner (request.auth.uid == userId); all client writes denied.
+// Fields:
+//   - id: string (optional/required on sync, 1-64 chars) - Django notification UUID
+//   - title: string (required, 1-200 chars) - Notification title
+//   - message: string (required, 0-5000 chars) - Notification message body
+//   - event_type: string (required, 1-64 chars) - Notification EventType enum string
+//   - is_read: bool (required) - Read state mirrored from Django
+//   - created_at: string | timestamp (required) - ISO 8601 datetime string or Firestore timestamp
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target user-scoped path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure UID field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate string length bounds
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate optional string field if present
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    // Validate ISO 8601 date string or Firestore timestamp
+    function isValidDateOrTimestamp(val) {
+      return val is timestamp ||
+        (val is string && val.size() <= 64 &&
+         (val == "" || val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*$")));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidAnnouncement(data) {
+      return hasRequiredFields(data, ['title', 'body', 'is_active', 'published_at']) &&
+        hasOnlyAllowedFields(data, ['id', 'title', 'body', 'category', 'target_role', 'is_active', 'published_at']) &&
+        isValidOptionalString(data, 'id', 1, 64) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.body, 0, 10000) &&
+        isValidOptionalString(data, 'category', 1, 32) &&
+        isValidOptionalString(data, 'target_role', 0, 32) &&
+        data.is_active is bool &&
+        isValidDateOrTimestamp(data.published_at);
+    }
+
+    function isValidNotificationItem(data) {
+      return hasRequiredFields(data, ['title', 'message', 'event_type', 'is_read', 'created_at']) &&
+        hasOnlyAllowedFields(data, ['id', 'title', 'message', 'event_type', 'is_read', 'created_at']) &&
+        isValidOptionalString(data, 'id', 1, 64) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.message, 0, 5000) &&
+        isValidString(data.event_type, 1, 64) &&
+        data.is_read is bool &&
+        isValidDateOrTimestamp(data.created_at);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Institutional public campus announcements synced from Django.
+    // Public get/list allowed ONLY when resource.data.is_active == true.
+    // All client writes are denied; Django Admin/Server SDK writes bypass rules.
+    match /announcements/{announcementId} {
+      allow read: if resource.data.is_active == true;
+      allow write: if false;
+    }
+
+    // User-scoped in-app notifications mirror synced from Django.
+    // Locked down from all unauthenticated reads and cross-user reads.
+    // All client writes are denied; Django Admin/Server SDK writes bypass rules.
+    match /notifications_feed/{userId} {
+      allow read, write: if false;
+
+      match /items/{notificationId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+    }
+
+    // ===============================================================
+    // Default Catch-All Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

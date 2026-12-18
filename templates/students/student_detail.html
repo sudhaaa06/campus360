@@ -1,0 +1,90 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}{{ student.register_number }} — Campus360{% endblock %}
+{% block page_title %}Student Profile • {{ student.user.full_name }}{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'students:list' as stu_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Students" parent_url=stu_url current_label=student.register_number %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div class="flex items-center gap-4">
+        {% if student.profile_photo %}
+          <img src="{{ student.profile_photo.url }}" alt="{{ student.user.full_name }}" loading="lazy" decoding="async" class="h-16 w-16 rounded-2xl object-cover ring-2 ring-indigo-500/20">
+        {% else %}
+          <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#4F46E5] text-lg font-bold text-white">
+            {{ student.user.avatar_initials }}
+          </div>
+        {% endif %}
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="font-display text-xl font-bold">{{ student.user.full_name }}</h2>
+            {% if student.is_archived %}
+              <span class="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">Archived</span>
+            {% else %}
+              <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{{ student.get_academic_status_display }}</span>
+            {% endif %}
+          </div>
+          <p class="text-sm text-slate-500">{{ student.register_number }} • Roll {{ student.roll_number }} • {{ student.user.email }}</p>
+          <p class="mt-1 text-xs font-semibold text-[#4F46E5] dark:text-indigo-400">{{ student.department.code }} — {{ student.course.name }} (Semester {{ student.current_semester_number }})</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="{% url 'students:id_card' student.pk %}" class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-[#4F46E5] hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+          <i data-lucide="id-card" class="h-4 w-4"></i>
+          Digital ID Card
+        </a>
+        {% if request.user.is_institutional_admin %}
+          <a href="{% url 'students:edit' student.pk %}" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">Edit Student</a>
+        {% endif %}
+        <a href="{% url 'students:list' %}" class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700">Back</a>
+      </div>
+    </div>
+
+    <dl class="mt-6 grid gap-4 border-t border-slate-100 pt-5 text-xs dark:border-slate-800 sm:grid-cols-4">
+      <div><dt class="text-slate-400">Admission Year &amp; Type</dt><dd class="mt-1 font-semibold">{{ student.admission_year }} • {{ student.get_admission_type_display }}</dd></div>
+      <div><dt class="text-slate-400">Date of Birth &amp; Blood</dt><dd class="mt-1 font-semibold">{{ student.date_of_birth|default:"N/A" }} • {{ student.blood_group|default:"N/A" }}</dd></div>
+      <div><dt class="text-slate-400">Contact / Guardian Phone</dt><dd class="mt-1 font-semibold">{{ student.user.phone_number|default:"N/A" }} / {{ student.guardian_phone|default:"N/A" }}</dd></div>
+      <div><dt class="text-slate-400">Active Section</dt><dd class="mt-1 font-semibold">{% if active_enrollment %}{{ active_enrollment.section.name }}{% else %}Unassigned{% endif %}</dd></div>
+    </dl>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h3 class="mb-4 font-display text-base font-bold">Section Enrollments</h3>
+      <ul class="space-y-3">
+        {% for enr in enrollments %}
+        <li class="flex items-center justify-between rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-800">
+          <div>
+            <p class="font-semibold">{{ enr.section.name }} • {{ enr.semester.name }}</p>
+            <p class="text-xs text-slate-500">Academic Year {{ enr.academic_year.label }}</p>
+          </div>
+          <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{{ enr.get_status_display }}</span>
+        </li>
+        {% empty %}
+        <li>{% include "components/_empty_state.html" with empty_title="No enrollments recorded" %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h3 class="mb-4 font-display text-base font-bold">Linked Parents / Guardians</h3>
+      <ul class="space-y-3">
+        {% for parent in parents %}
+        <li class="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-800">
+          <p class="font-semibold">{{ parent.user.full_name }} ({{ parent.get_relationship_display }})</p>
+          <p class="text-xs text-slate-500">{{ parent.user.email }} • {{ parent.emergency_contact|default:parent.user.phone_number }}</p>
+        </li>
+        {% empty %}
+        <li>{% include "components/_empty_state.html" with empty_title="No guardian profiles linked" %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

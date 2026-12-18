@@ -1,0 +1,19 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Campus360",
+        "supportEmail": "sudhagarmurugan25@gmail.com",
+        "authorizedRedirectUris": [
+          "https://campus360-portal-e41fe9.firebaseapp.com/__/auth/handler",
+          "http://localhost:8000"
+        ]
+      }
+    }
+  }
+}

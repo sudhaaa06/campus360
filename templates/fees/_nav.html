@@ -1,0 +1,9 @@
+<div class="mb-5 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 text-xs font-semibold dark:border-slate-800">
+  {% if request.user.is_institutional_admin or request.user.role == 'HOD' %}
+    <a href="{% url 'fees:admin_dashboard' %}" class="rounded-lg px-3 py-1.5 {% if request.resolver_match.url_name == 'admin_dashboard' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Financial Overview</a>
+  {% endif %}
+  <a href="{% url 'fees:accounts' %}" class="rounded-lg px-3 py-1.5 {% if 'account' in request.resolver_match.url_name %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Fee Accounts &amp; Receipts</a>
+  {% if request.user.is_institutional_admin %}
+    <a href="{% url 'fees:structures' %}" class="rounded-lg px-3 py-1.5 {% if request.resolver_match.url_name == 'structures' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Fee Structures</a>
+  {% endif %}
+</div>

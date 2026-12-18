@@ -1,0 +1,28 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Publish Job Opportunity — Campus360{% endblock %}
+{% block page_title %}Publish Placement Drive{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Publish Drive" %}
+{% endblock %}
+
+{% block content %}
+{% include "placements/_nav.html" %}
+
+<div class="mx-auto max-w-3xl c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+  <form method="post" class="grid gap-4 text-xs sm:grid-cols-2">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="{% if field.name == 'job_description' or field.name == 'eligible_departments' or field.name == 'required_skills_csv' or field.name == 'recruitment_rounds_csv' %}sm:col-span-2{% endif %}">
+      <label class="mb-1 block font-semibold text-slate-600 dark:text-slate-300">{{ field.label }}</label>
+      {{ field }}
+      {% if field.errors %}<p class="mt-1 text-red-600">{{ field.errors|join:", " }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="sm:col-span-2 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+      <button type="submit" class="rounded-xl bg-[#4F46E5] px-5 py-2 font-semibold text-white hover:bg-[#4338CA]">Publish Job Drive</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

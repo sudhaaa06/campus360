@@ -1,0 +1,199 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Academic Management — Campus360{% endblock %}
+{% block page_title %}Academic Structure &amp; Curriculum{% endblock %}
+
+{% block breadcrumbs %}
+  {% include "components/_breadcrumbs.html" with current_label="Academics" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Quick Management Toolbar -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'academics:calendar' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#4F46E5] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <i data-lucide="calendar-days" class="h-4 w-4 text-[#4F46E5]"></i>
+        Academic Calendar &amp; Holidays
+      </a>
+      {% if request.user.is_institutional_admin or request.user.role == 'HOD' %}
+      <a href="{% url 'academics:enrollments' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#4F46E5] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <i data-lucide="user-check" class="h-4 w-4 text-emerald-600"></i>
+        Student Enrollments
+      </a>
+      <a href="{% url 'academics:allocations' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#4F46E5] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <i data-lucide="book-open-check" class="h-4 w-4 text-emerald-600"></i>
+        Faculty Allocations
+      </a>
+      {% endif %}
+    </div>
+
+    {% if request.user.is_institutional_admin %}
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'academics:department_create' %}" class="rounded-xl bg-[#4F46E5] px-3 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">+ Department</a>
+      <a href="{% url 'academics:course_create' %}" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">+ Course</a>
+      <a href="{% url 'academics:subject_create' %}" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">+ Subject</a>
+      <a href="{% url 'academics:section_create' %}" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">+ Section</a>
+      <a href="?{% if show_archived %}{% else %}archived=1{% endif %}" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">
+        {% if show_archived %}Hide Archived{% else %}Show Archived{% endif %}
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Departments</p><p class="mt-1 font-display text-2xl font-bold">{{ departments.count }}</p></div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Courses</p><p class="mt-1 font-display text-2xl font-bold">{{ courses.count }}</p></div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Subjects</p><p class="mt-1 font-display text-2xl font-bold">{{ subjects.count }}</p></div>
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Sections</p><p class="mt-1 font-display text-2xl font-bold">{{ sections.count }}</p></div>
+  </div>
+
+  <!-- Academic Years & Semesters -->
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="font-display text-base font-bold">Academic Years</h2>
+        {% if request.user.is_institutional_admin %}<a href="{% url 'academics:year_create' %}" class="text-xs font-semibold text-[#4F46E5] hover:underline">+ Add Year</a>{% endif %}
+      </div>
+      <div class="space-y-2.5">
+        {% for yr in academic_years %}
+        <div class="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 text-xs dark:border-slate-800">
+          <div>
+            <p class="font-semibold text-sm">{{ yr.label }} {% if yr.is_current %}<span class="ml-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Current</span>{% endif %}</p>
+            <p class="text-slate-500">{{ yr.start_date|date:"M d, Y" }} — {{ yr.end_date|date:"M d, Y" }}</p>
+          </div>
+          {% if request.user.is_institutional_admin %}
+          <div class="flex items-center gap-2">
+            <a href="{% url 'academics:year_edit' yr.pk %}" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold dark:border-slate-700">Edit</a>
+            <form method="post" action="{% url 'academics:year_archive' yr.pk %}" data-confirm="Toggle archive status for Academic Year {{ yr.label }}?">
+              {% csrf_token %}
+              <button type="submit" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">{% if yr.is_archived %}Restore{% else %}Archive{% endif %}</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+          {% include "components/_empty_state.html" with empty_title="No academic years" %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="semester" class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        {% if request.user.is_institutional_admin %}<a href="{% url 'academics:semester_create' %}" class="text-xs font-semibold text-[#4F46E5] hover:underline">+ Add Semester</a>{% endif %}
+      </div>
+      <div class="space-y-2.5">
+        {% for sem in semesters %}
+        <div class="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 text-xs dark:border-slate-800">
+          <div>
+            <p class="font-semibold text-sm">{{ sem.name }} ({{ sem.academic_year.label }}) {% if sem.is_current %}<span class="ml-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Active</span>{% endif %}</p>
+            <p class="text-slate-500">{{ sem.get_term_type_display }} • {{ sem.start_date|date:"M d" }} — {{ sem.end_date|date:"M d, Y" }}</p>
+          </div>
+          {% if request.user.is_institutional_admin %}
+          <div class="flex items-center gap-2">
+            {% if not sem.is_current %}
+            <form method="post" action="{% url 'academics:semester_set_current' sem.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="rounded-lg border border-indigo-200 px-2.5 py-1 font-semibold text-[#4F46E5] dark:border-indigo-500/30 dark:text-indigo-300">Set Active</button>
+            </form>
+            {% endif %}
+            <a href="{% url 'academics:semester_edit' sem.pk %}" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold dark:border-slate-700">Edit</a>
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+          {% include "components/_empty_state.html" with empty_title="No semesters configured" %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Departments & Sections -->
+  <div id="departments" class="grid gap-6 lg:grid-cols-2">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h2 class="mb-4 font-display text-base font-bold">Departments in Scope</h2>
+      <div class="space-y-3">
+        {% for dept in departments %}
+        <div class="flex items-center justify-between rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <div>
+            <a href="{% url 'academics:department_detail' dept.pk %}" class="font-semibold text-[#4F46E5] hover:underline dark:text-indigo-400">{{ dept.code }} — {{ dept.name }}</a>
+            <p class="text-xs text-slate-500 dark:text-slate-400">HOD: {{ dept.hod.full_name|default:"Unassigned" }} • {{ dept.student_count }} students</p>
+          </div>
+          {% if request.user.is_institutional_admin %}
+          <div class="flex items-center gap-2 text-xs">
+            <a href="{% url 'academics:department_edit' dept.pk %}" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold dark:border-slate-700">Edit</a>
+            <form method="post" action="{% url 'academics:department_archive' dept.pk %}" data-confirm="Toggle archive status for department {{ dept.code }}?">
+              {% csrf_token %}
+              <button type="submit" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold dark:border-slate-700">{% if dept.is_archived %}Restore{% else %}Archive{% endif %}</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+          {% include "components/_empty_state.html" with empty_title="No departments in scope" %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <h2 class="mb-4 font-display text-base font-bold">Active Sections &amp; Class Advisors</h2>
+      <div class="space-y-3">
+        {% for sec in sections %}
+        <div class="flex items-center justify-between rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <div>
+            <a href="{% url 'academics:section_detail' sec.pk %}" class="font-semibold text-[#4F46E5] hover:underline dark:text-indigo-400">{{ sec.name }} • {{ sec.course.code }}</a>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ sec.semester.name }} • Advisor: {{ sec.class_advisor.user.full_name|default:"TBD" }} ({{ sec.enrolled_count }}/{{ sec.capacity }})</p>
+          </div>
+          {% if request.user.is_institutional_admin %}
+          <div class="flex items-center gap-2 text-xs">
+            <a href="{% url 'academics:section_edit' sec.pk %}" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold dark:border-slate-700">Edit / Advisor</a>
+            <form method="post" action="{% url 'academics:section_archive' sec.pk %}" data-confirm="Toggle archive status for section {{ sec.name }}?">
+              {% csrf_token %}
+              <button type="submit" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold dark:border-slate-700">{% if sec.is_archived %}Restore{% else %}Archive{% endif %}</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+          {% include "components/_empty_state.html" with empty_title="No sections in scope" %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Courses & Subjects -->
+  <div id="courses" class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h2 id="subjects" class="mb-4 font-display text-base font-bold">Courses &amp; Subjects Directory</h2>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+        <thead class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr><th class="pb-3 pr-4">Code</th><th class="pb-3 pr-4">Subject</th><th class="pb-3 pr-4">Course</th><th class="pb-3 pr-4">Sem</th><th class="pb-3 pr-4">Credits</th><th class="pb-3 pr-4">Type</th>{% if request.user.is_institutional_admin %}<th class="pb-3 text-right">Actions</th>{% endif %}</tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
+          {% for subj in subjects %}
+          <tr>
+            <td class="py-3 pr-4 font-semibold text-[#4F46E5] dark:text-indigo-400">{{ subj.code }}</td>
+            <td class="py-3 pr-4 font-medium">{{ subj.name }}</td>
+            <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">{{ subj.course.code }}</td>
+            <td class="py-3 pr-4">Sem {{ subj.semester_number }}</td>
+            <td class="py-3 pr-4">{{ subj.credits }}</td>
+            <td class="py-3 pr-4"><span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold dark:bg-slate-800">{{ subj.get_subject_type_display }}</span></td>
+            {% if request.user.is_institutional_admin %}
+            <td class="py-3 text-right text-xs">
+              <a href="{% url 'academics:subject_edit' subj.pk %}" class="font-semibold text-[#4F46E5] hover:underline mr-3">Edit</a>
+              <form method="post" action="{% url 'academics:subject_archive' subj.pk %}" class="inline" data-confirm="Archive/restore subject {{ subj.code }}?">
+                {% csrf_token %}
+                <button type="submit" class="font-semibold text-slate-500 hover:text-red-600">{% if subj.is_archived %}Restore{% else %}Archive{% endif %}</button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% empty %}
+          <tr><td colspan="7" class="py-6">{% include "components/_empty_state.html" with empty_title="No subjects available" %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
