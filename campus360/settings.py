@@ -1,5 +1,7 @@
 """Django settings for Campus360 – Smart College Management and Academic Automation Platform."""
+import hashlib
 import os
+import tempfile
 from pathlib import Path
 
 import dj_database_url
@@ -8,6 +10,8 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
+
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") or os.environ.get("VERCEL_URL"))
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
@@ -24,6 +28,9 @@ if not SECRET_KEY:
     if DEBUG:
         # Local development fallback only; production must always set DJANGO_SECRET_KEY.
         SECRET_KEY = "django-insecure-campus360-local-dev-only-set-env-key"
+    elif IS_VERCEL:
+        seed = os.environ.get("VERCEL_PROJECT_ID") or os.environ.get("VERCEL_URL") or "campus360-vercel"
+        SECRET_KEY = hashlib.sha256(f"campus360-ephemeral:{seed}".encode("utf-8")).hexdigest()
     else:
         raise RuntimeError("DJANGO_SECRET_KEY environment variable must be set when DJANGO_DEBUG=False.")
 
@@ -32,6 +39,10 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
     if host.strip()
 ]
+if IS_VERCEL:
+    for vercel_host in (".vercel.app", os.environ.get("VERCEL_URL", "").strip()):
+        if vercel_host and vercel_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(vercel_host)
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
@@ -41,6 +52,12 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+if IS_VERCEL:
+    if "https://*.vercel.app" not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
+    vercel_url = os.environ.get("VERCEL_URL", "").strip()
+    if vercel_url and f"https://{vercel_url}" not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(f"https://{vercel_url}")
 
 INSTALLED_APPS = [
     "daphne",
@@ -104,9 +121,12 @@ TEMPLATES = [
 WSGI_APPLICATION = "campus360.wsgi.application"
 ASGI_APPLICATION = "campus360.asgi.application"
 
-# Database configuration (PostgreSQL primary; optional SQLite toggle for isolated local tests)
+# Database configuration (PostgreSQL primary; optional SQLite toggle; /tmp writable on Vercel)
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
-DB_BACKEND = os.environ.get("DB_BACKEND", "postgresql").strip().lower()
+_default_db_backend = "sqlite" if IS_VERCEL and not DATABASE_URL else "postgresql"
+DB_BACKEND = (os.environ.get("DB_BACKEND") or "").strip().lower() or _default_db_backend
+if IS_VERCEL and not DATABASE_URL and DB_BACKEND == "postgresql" and os.environ.get("DB_HOST", "127.0.0.1") in {"", "127.0.0.1", "localhost"}:
+    DB_BACKEND = "sqlite"
 
 if DATABASE_URL:
     DATABASES = {
@@ -117,10 +137,15 @@ if DATABASE_URL:
         )
     }
 elif DB_BACKEND == "sqlite":
+    sqlite_path = (
+        Path(tempfile.gettempdir()) / "campus360.sqlite3"
+        if IS_VERCEL
+        else (BASE_DIR / os.environ.get("SQLITE_NAME", "db.sqlite3"))
+    )
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / os.environ.get("SQLITE_NAME", "db.sqlite3"),
+            "NAME": sqlite_path,
         }
     }
 else:
@@ -170,20 +195,22 @@ CAMPUS360_FEATURES = {
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+WHITENOISE_USE_FINDERS = True
+WHITENOISE_MANIFEST_STRICT = False
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"
         if not DEBUG
         else "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
 }
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
-PRIVATE_STORAGE_ROOT = BASE_DIR / "private_uploads"
+MEDIA_ROOT = (Path(tempfile.gettempdir()) / "campus360_media") if IS_VERCEL else (BASE_DIR / "media")
+PRIVATE_STORAGE_ROOT = (Path(tempfile.gettempdir()) / "campus360_private") if IS_VERCEL else (BASE_DIR / "private_uploads")
 MAX_ACADEMIC_UPLOAD_SIZE_BYTES = int(os.environ.get("MAX_ACADEMIC_UPLOAD_SIZE_BYTES", str(10 * 1024 * 1024)))
 ALLOWED_MATERIAL_EXTENSIONS = {".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt", ".csv", ".zip", ".png", ".jpg", ".jpeg"}
 ALLOWED_SUBMISSION_EXTENSIONS = {".pdf", ".doc", ".docx", ".txt", ".csv", ".zip", ".png", ".jpg", ".jpeg"}

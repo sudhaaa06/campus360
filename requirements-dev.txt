@@ -1,0 +1,7 @@
+# Development, Constraint Solver, Browser Testing & Load Testing Dependencies
+-r requirements.txt
+ortools==9.15.6755
+pytest>=8.0.0
+pytest-django>=4.9.0
+selenium>=4.25.0
+locust>=2.32.0
