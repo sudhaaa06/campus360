@@ -120,7 +120,8 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "campus360.wsgi.application"
-ASGI_APPLICATION = "campus360.asgi.application"
+if not IS_VERCEL and importlib.util.find_spec("channels"):
+    ASGI_APPLICATION = "campus360.asgi.application"
 
 # Database configuration (PostgreSQL primary; optional SQLite toggle; /tmp writable on Vercel)
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
