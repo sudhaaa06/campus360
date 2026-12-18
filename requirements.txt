@@ -14,3 +14,4 @@ google-auth>=2.14.1
 cryptography>=44.0.0
 requests>=2.32.0
 drf-spectacular>=0.28.0
+tzdata>=2025.1
