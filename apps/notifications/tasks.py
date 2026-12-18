@@ -3,7 +3,15 @@ import logging
 from datetime import timedelta
 from decimal import Decimal
 
-from celery import shared_task
+try:
+    from celery import shared_task
+except ImportError:
+    def shared_task(*d_args, **d_kwargs):
+        def _decorator(fn):
+            fn.delay = lambda *a, **kw: fn(None, *a, **kw) if "self" in getattr(fn, "__code__", type("", (), {"co_varnames": ()})).co_varnames[:1] else fn(*a, **kw)
+            fn.apply = lambda args=(), kwargs=None: fn(None, *args, **(kwargs or {})) if "self" in getattr(fn, "__code__", type("", (), {"co_varnames": ()})).co_varnames[:1] else fn(*args, **(kwargs or {}))
+            return fn
+        return _decorator
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction

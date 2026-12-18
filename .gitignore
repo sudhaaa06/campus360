@@ -39,6 +39,7 @@ Thumbs.db
 
 # Node / Testing Caches
 node_modules/
+.vercel/
 .pytest_cache/
 .coverage
 htmlcov/

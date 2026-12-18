@@ -1,7 +1,10 @@
 """Health check endpoint verifying database, cache, and real-time channel readiness."""
 import uuid
 
-from channels.layers import get_channel_layer
+try:
+    from channels.layers import get_channel_layer
+except ImportError:
+    get_channel_layer = None
 from django.core.cache import cache
 from django.db import connections
 from django.http import JsonResponse
@@ -29,12 +32,15 @@ def health_check_view(request):
     except Exception:
         checks["cache"] = "unavailable"
 
-    try:
-        layer = get_channel_layer()
-        if layer is None:
-            checks["channels"] = "unconfigured"
-    except Exception:
-        checks["channels"] = "unavailable"
+    if get_channel_layer is None:
+        checks["channels"] = "wsgi-mode"
+    else:
+        try:
+            layer = get_channel_layer()
+            if layer is None:
+                checks["channels"] = "unconfigured"
+        except Exception:
+            checks["channels"] = "unavailable"
 
     status_code = 200 if healthy else 503
     return JsonResponse(

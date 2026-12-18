@@ -1,5 +1,6 @@
 """Django settings for Campus360 – Smart College Management and Academic Automation Platform."""
 import hashlib
+import importlib.util
 import os
 import tempfile
 from pathlib import Path
@@ -60,7 +61,7 @@ if IS_VERCEL:
         CSRF_TRUSTED_ORIGINS.append(f"https://{vercel_url}")
 
 INSTALLED_APPS = [
-    "daphne",
+    *(["daphne"] if importlib.util.find_spec("daphne") else []),
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -68,7 +69,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     # Third-party apps
-    "channels",
+    *(["channels"] if importlib.util.find_spec("channels") else []),
     "rest_framework",
     "drf_spectacular",
     # Campus360 modular domain applications

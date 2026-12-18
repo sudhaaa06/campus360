@@ -10,10 +10,7 @@ whitenoise==6.12.0
 gunicorn==26.2.0
 google-genai>=3.11.0
 pypdf>=5.0.0
-channels>=4.2.0
-channels-redis>=4.2.0
-daphne>=4.1.0
-celery>=5.4.0
-redis>=5.2.0
+google-auth>=2.14.1
+cryptography>=44.0.0
+requests>=2.32.0
 drf-spectacular>=0.28.0
-firebase-admin>=7.8.0
