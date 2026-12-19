@@ -53,14 +53,26 @@ class OpenAccessMiddleware:
         is_authed = bool(user and getattr(user, "is_authenticated", False))
 
         if getattr(settings, "OPEN_ACCESS_MODE", False):
+            if path in {"/auth/login/", "/auth/logout/", "/auth/google-login/"} or path.startswith("/auth/password-reset/"):
+                return redirect("accounts:dashboard_redirect")
             if not is_authed:
                 default_user = (
                     User.objects.filter(is_active=True, role=User.Role.SUPER_ADMIN).order_by("created_at").first()
                     or User.objects.filter(is_active=True, role=User.Role.COLLEGE_ADMIN).order_by("created_at").first()
                     or User.objects.filter(is_active=True).order_by("created_at").first()
                 )
-                if default_user is not None:
-                    request.user = default_user
+                if default_user is None:
+                    default_user, _ = User.objects.get_or_create(
+                        email="admin@campus360.edu",
+                        defaults={
+                            "full_name": "Campus360 Administrator",
+                            "role": User.Role.SUPER_ADMIN,
+                            "is_active": True,
+                            "is_staff": True,
+                            "is_superuser": True,
+                        },
+                    )
+                request.user = default_user
         else:
             if not is_authed:
                 if not self._is_public_path(path) and not path.startswith("/api/"):

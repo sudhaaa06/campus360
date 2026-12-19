@@ -88,11 +88,15 @@ class CampusLoginView(View):
         )
 
     def get(self, request):
+        if getattr(settings, "OPEN_ACCESS_MODE", False):
+            return redirect("accounts:dashboard_redirect")
         if getattr(request, "user", None) and request.user.is_authenticated:
             return redirect("accounts:dashboard_redirect")
         return self._context(request, EmailLoginForm())
 
     def post(self, request):
+        if getattr(settings, "OPEN_ACCESS_MODE", False):
+            return redirect("accounts:dashboard_redirect")
         form = EmailLoginForm(request.POST)
         if not form.is_valid():
             return self._context(request, form, status_code=400)
@@ -162,6 +166,8 @@ class GoogleFirebaseLoginView(View):
     """Verify Firebase Google Sign-In ID token and establish a scoped Django session."""
 
     def post(self, request):
+        if getattr(settings, "OPEN_ACCESS_MODE", False):
+            return JsonResponse({"ok": True, "redirect_url": reverse("accounts:dashboard_redirect")})
         if not getattr(settings, "FIREBASE_ENABLED", False) or not getattr(settings, "FIREBASE_PROJECT_ID", ""):
             return JsonResponse({"error": "Firebase Sign-In is not enabled on this server."}, status=503)
 
@@ -272,7 +278,14 @@ class GoogleFirebaseLoginView(View):
 class CampusLogoutView(View):
     """Secure POST-only logout recording session sign-out in LoginActivity."""
 
+    def get(self, request):
+        if getattr(settings, "OPEN_ACCESS_MODE", False):
+            return redirect("accounts:dashboard_redirect")
+        return redirect("accounts:login")
+
     def post(self, request):
+        if getattr(settings, "OPEN_ACCESS_MODE", False):
+            return redirect("accounts:dashboard_redirect")
         user = getattr(request, "user", None)
         if user and getattr(user, "is_authenticated", False):
             record_login_activity(request, attempted_email=user.email, user=user, status=LoginActivity.Status.LOGOUT)

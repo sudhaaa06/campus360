@@ -262,8 +262,8 @@ FIREBASE_WEB_CONFIG = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Session & Auth Configuration
-OPEN_ACCESS_MODE = _env_bool("OPEN_ACCESS_MODE", default=False)
+# Session & Open-Access Configuration (login gate disabled by default; set OPEN_ACCESS_MODE=False to re-enable)
+OPEN_ACCESS_MODE = _env_bool("OPEN_ACCESS_MODE", default=True)
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "accounts:dashboard_redirect"
 LOGOUT_REDIRECT_URL = "accounts:login"

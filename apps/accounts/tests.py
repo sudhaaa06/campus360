@@ -235,6 +235,7 @@ class Campus360Phase1TestSuite(TestCase):
 
     # --- Authentication, Google Sign-In & Password Management Tests ---
 
+    @override_settings(OPEN_ACCESS_MODE=False)
     def test_login_logout_rate_limit_and_google_firebase_signin(self):
         from unittest.mock import patch
         from django.core.cache import cache
@@ -397,6 +398,7 @@ class Campus360Phase1TestSuite(TestCase):
         self.assertFalse(user.must_change_password)
         self.assertTrue(user.check_password(new_pw))
 
+    @override_settings(OPEN_ACCESS_MODE=False)
     def test_password_reset_email_flow(self):
         resp = self.client.post(reverse("accounts:password_reset"), {"email": self.student_ita_user.email})
         self.assertRedirects(resp, reverse("accounts:password_reset_done"))
@@ -551,6 +553,7 @@ class Campus360Phase1TestSuite(TestCase):
         self.assertEqual(self.client.get(reverse("students:detail", args=[self.student_cse.pk])).status_code, 403)
         self.assertEqual(self.client.get(reverse("faculty:detail", args=[self.fac_cse.pk])).status_code, 403)
 
+    @override_settings(OPEN_ACCESS_MODE=False)
     def test_api_authentication_and_analytics_endpoint(self):
         api = APIClient()
         unauth_resp = api.get("/api/v1/auth/me/")
@@ -577,6 +580,7 @@ class Campus360Phase1TestSuite(TestCase):
         for role_value, _ in User.Role.choices:
             self.assertTrue(User.objects.filter(role=role_value).exists(), f"Missing demo user for {role_value}")
 
+    @override_settings(OPEN_ACCESS_MODE=False)
     def test_firebase_vercel_google_signin_scenarios(self):
         from unittest.mock import patch
         from django.test import Client
@@ -751,3 +755,21 @@ class Campus360Phase1TestSuite(TestCase):
                     self.assertEqual(r_login.status_code, 200)
                     r_dash = role_client.get(reverse("accounts:dashboard_redirect"), follow=True, HTTP_HOST="campus360-ruddy.vercel.app", secure=True)
                     self.assertRedirects(r_dash, reverse("accounts:dashboard_role", kwargs={"role_slug": expected_slug}))
+
+    def test_open_access_removes_login_gate(self):
+        # Default OPEN_ACCESS_MODE=True sends visitors directly to dashboard without any login prompt
+        root_resp = self.client.get("/", follow=True)
+        self.assertRedirects(root_resp, reverse("accounts:dashboard_role", kwargs={"role_slug": "super-admin"}))
+        self.assertEqual(root_resp.status_code, 200)
+        html = root_resp.content.decode("utf-8")
+        self.assertNotIn("Sign Out", html)
+        self.assertNotIn("Change Password", html)
+
+        login_resp = self.client.get(reverse("accounts:login"))
+        self.assertRedirects(login_resp, reverse("accounts:dashboard_redirect"), fetch_redirect_response=False)
+
+        logout_resp = self.client.post(reverse("accounts:logout"))
+        self.assertRedirects(logout_resp, reverse("accounts:dashboard_redirect"), fetch_redirect_response=False)
+
+        api_resp = APIClient().get("/api/v1/auth/me/")
+        self.assertEqual(api_resp.status_code, 200)

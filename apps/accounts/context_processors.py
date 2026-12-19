@@ -1,4 +1,5 @@
 """Template context processors for the unified 12-group Campus360 sidebar navigation & notifications."""
+from django.conf import settings
 from django.core.cache import cache
 from django.urls import reverse
 
@@ -29,6 +30,7 @@ def _mark_active(items: list[dict], path: str, full_path: str) -> tuple[list[dic
 def campus360_navigation(request) -> dict:
     """Provide the permission-filtered 12-group expandable sidebar, notifications, and active term."""
     user = getattr(request, "user", None)
+    open_access_mode = bool(getattr(settings, "OPEN_ACCESS_MODE", False))
     if not user or not user.is_authenticated:
         return {
             "nav_groups": [],
@@ -37,6 +39,7 @@ def campus360_navigation(request) -> dict:
             "current_semester": None,
             "unread_notifications_count": 0,
             "header_notifications": [],
+            "open_access_mode": open_access_mode,
         }
 
     path = request.path or ""
@@ -294,4 +297,5 @@ def campus360_navigation(request) -> dict:
         "current_semester": term_ctx["current_semester"],
         "unread_notifications_count": unread_count,
         "header_notifications": header_notifications,
+        "open_access_mode": open_access_mode,
     }

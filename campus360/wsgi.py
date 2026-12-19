@@ -28,6 +28,20 @@ def _bootstrap_vercel_ephemeral_db() -> None:
         conn = connections["default"]
         if "accounts_user" not in conn.introspection.table_names():
             call_command("migrate", interactive=False, verbosity=0, stdout=io.StringIO())
+        from apps.accounts.models import User
+
+        if not User.objects.filter(is_active=True).exists():
+            # Avoid heavy PBKDF2 loops on serverless cold starts when login is bypassed.
+            User.objects.get_or_create(
+                email="admin@campus360.edu",
+                defaults={
+                    "full_name": "Campus360 Administrator",
+                    "role": User.Role.SUPER_ADMIN,
+                    "is_active": True,
+                    "is_staff": True,
+                    "is_superuser": True,
+                },
+            )
     except Exception as exc:
         logger.warning("Vercel SQLite cold-start bootstrap skipped: %s", exc)
 
