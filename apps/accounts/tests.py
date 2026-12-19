@@ -756,8 +756,9 @@ class Campus360Phase1TestSuite(TestCase):
                     r_dash = role_client.get(reverse("accounts:dashboard_redirect"), follow=True, HTTP_HOST="campus360-ruddy.vercel.app", secure=True)
                     self.assertRedirects(r_dash, reverse("accounts:dashboard_role", kwargs={"role_slug": expected_slug}))
 
+    @override_settings(OPEN_ACCESS_MODE=True)
     def test_open_access_removes_login_gate(self):
-        # Default OPEN_ACCESS_MODE=True sends visitors directly to dashboard without any login prompt
+        # Optional OPEN_ACCESS_MODE=True sends visitors directly to dashboard without any login prompt
         root_resp = self.client.get("/", follow=True)
         self.assertRedirects(root_resp, reverse("accounts:dashboard_role", kwargs={"role_slug": "super-admin"}))
         self.assertEqual(root_resp.status_code, 200)
