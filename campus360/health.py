@@ -5,6 +5,7 @@ try:
     from channels.layers import get_channel_layer
 except ImportError:
     get_channel_layer = None
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connections
 from django.http import JsonResponse
@@ -44,6 +45,11 @@ def health_check_view(request):
 
     status_code = 200 if healthy else 503
     return JsonResponse(
-        {"status": "ok" if healthy else "error", "checks": checks, "service": "campus360"},
+        {
+            "status": "ok" if healthy else "error",
+            "checks": checks,
+            "open_access": bool(getattr(settings, "OPEN_ACCESS_MODE", False)),
+            "service": "campus360",
+        },
         status=status_code,
     )
