@@ -211,10 +211,11 @@ def verify_firebase_id_token(id_token: str) -> dict[str, Any]:
     """Verify a client-supplied Firebase Auth ID token using Google public X.509 certificates."""
     if not id_token or not isinstance(id_token, str):
         raise ValueError("Missing Firebase ID token.")
-    project_id = getattr(settings, "FIREBASE_PROJECT_ID", "").strip()
+    project_id = _clean_cfg_value(getattr(settings, "FIREBASE_PROJECT_ID", ""))
     if not project_id:
         raise RuntimeError("FIREBASE_PROJECT_ID is not configured.")
 
+    import time
     from google.auth.transport import requests as google_requests
     from google.oauth2 import id_token as google_id_token
 
@@ -224,9 +225,14 @@ def verify_firebase_id_token(id_token: str) -> dict[str, Any]:
         audience=project_id,
         clock_skew_in_seconds=120,
     )
+    if claims.get("aud") and claims.get("aud") != project_id:
+        raise ValueError("Invalid Firebase token audience.")
     expected_issuer = f"https://securetoken.google.com/{project_id}"
     if claims.get("iss") != expected_issuer or not claims.get("sub"):
         raise ValueError("Invalid Firebase token issuer or subject.")
+    exp = claims.get("exp")
+    if exp is not None and float(exp) + 120 < time.time():
+        raise ValueError("Firebase authentication token has expired.")
     return claims
 
 

@@ -1,0 +1,153 @@
+{% extends "base_auth.html" %}
+
+{% block title %}Register — Campus360{% endblock %}
+
+{% block auth_content %}
+<div class="space-y-5">
+  <div class="text-center">
+    <h1 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-[28px]">
+      Register
+    </h1>
+    <p class="mt-1 text-xs text-slate-300/80">
+      Create your Campus360 student account
+    </p>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div role="alert" class="rounded-2xl border border-red-400/35 bg-red-950/60 px-4 py-3 text-xs font-medium text-red-200">
+      {% for error in form.non_field_errors %}
+        <p>{{ error }}</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" action="{% url 'accounts:register' %}" data-loading-form class="space-y-3.5">
+    {% csrf_token %}
+
+    <div>
+      <label for="id_full_name" class="sr-only">Full Name</label>
+      <div class="relative">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+          <i data-lucide="user" class="h-4 w-4"></i>
+        </span>
+        <input
+          id="id_full_name"
+          name="full_name"
+          type="text"
+          autocomplete="name"
+          required
+          value="{{ form.full_name.value|default:'' }}"
+          placeholder="Full Name"
+          class="w-full rounded-full border border-white/25 bg-white/[0.04] py-3 pl-11 pr-4 text-sm text-white placeholder-slate-400 transition focus:border-[#3b82f6] focus:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/35"
+        >
+      </div>
+      {% if form.full_name.errors %}
+        <p class="mt-1 pl-4 text-xs text-red-300">{{ form.full_name.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="id_reg_email" class="sr-only">Institutional Email</label>
+      <div class="relative">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+          <i data-lucide="mail" class="h-4 w-4"></i>
+        </span>
+        <input
+          id="id_reg_email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          required
+          value="{{ form.email.value|default:'' }}"
+          placeholder="Institutional Email"
+          class="w-full rounded-full border border-white/25 bg-white/[0.04] py-3 pl-11 pr-4 text-sm text-white placeholder-slate-400 transition focus:border-[#3b82f6] focus:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/35"
+        >
+      </div>
+      {% if form.email.errors %}
+        <p class="mt-1 pl-4 text-xs text-red-300">{{ form.email.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="id_reg_password" class="sr-only">Password</label>
+      <div class="relative">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+          <i data-lucide="lock" class="h-4 w-4"></i>
+        </span>
+        <input
+          id="id_reg_password"
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          required
+          placeholder="Password"
+          class="w-full rounded-full border border-white/25 bg-white/[0.04] py-3 pl-11 pr-11 text-sm text-white placeholder-slate-400 transition focus:border-[#3b82f6] focus:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/35"
+        >
+        <button
+          type="button"
+          data-password-toggle="id_reg_password"
+          aria-label="Show password"
+          aria-pressed="false"
+          class="absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400 hover:text-white"
+        >
+          <i data-lucide="eye" data-eye="open" class="h-4 w-4"></i>
+          <i data-lucide="eye-off" data-eye="closed" class="hidden h-4 w-4"></i>
+        </button>
+      </div>
+      {% if form.password.errors %}
+        <p class="mt-1 pl-4 text-xs text-red-300">{{ form.password.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="id_reg_confirm_password" class="sr-only">Confirm Password</label>
+      <div class="relative">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+          <i data-lucide="shield-check" class="h-4 w-4"></i>
+        </span>
+        <input
+          id="id_reg_confirm_password"
+          name="confirm_password"
+          type="password"
+          autocomplete="new-password"
+          required
+          placeholder="Confirm Password"
+          class="w-full rounded-full border border-white/25 bg-white/[0.04] py-3 pl-11 pr-11 text-sm text-white placeholder-slate-400 transition focus:border-[#3b82f6] focus:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/35"
+        >
+        <button
+          type="button"
+          data-password-toggle="id_reg_confirm_password"
+          aria-label="Show password"
+          aria-pressed="false"
+          class="absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400 hover:text-white"
+        >
+          <i data-lucide="eye" data-eye="open" class="h-4 w-4"></i>
+          <i data-lucide="eye-off" data-eye="closed" class="hidden h-4 w-4"></i>
+        </button>
+      </div>
+      {% if form.confirm_password.errors %}
+        <p class="mt-1 pl-4 text-xs text-red-300">{{ form.confirm_password.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <button
+      type="submit"
+      data-loading-text="Creating account..."
+      class="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-white/50"
+    >
+      <svg data-btn-spinner class="hidden h-4 w-4 animate-spin text-slate-900" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+      </svg>
+      <span data-btn-label>Register</span>
+    </button>
+  </form>
+
+  <p class="pt-1 text-center text-xs text-slate-300">
+    Already have an account?
+    <a href="{% url 'accounts:login' %}" class="font-bold text-white transition hover:text-[#60a5fa] hover:underline">
+      Login
+    </a>
+  </p>
+</div>
+{% endblock %}

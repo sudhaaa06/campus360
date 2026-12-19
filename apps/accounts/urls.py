@@ -7,6 +7,7 @@ app_name = "accounts"
 
 urlpatterns = [
     path("login/", views.CampusLoginView.as_view(), name="login"),
+    path("register/", views.CampusRegisterView.as_view(), name="register"),
     path("logout/", views.CampusLogoutView.as_view(), name="logout"),
     path("google-login/", views.GoogleFirebaseLoginView.as_view(), name="google_login"),
     path("dashboard/", views.DashboardRedirectView.as_view(), name="dashboard_redirect"),

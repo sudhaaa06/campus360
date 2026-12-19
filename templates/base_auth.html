@@ -1,82 +1,89 @@
 {% extends "base.html" %}
 
+{% block extra_head %}
+<style>
+  .c360-auth-canvas {
+    background: radial-gradient(circle at 76% 18%, rgba(30, 64, 175, 0.34), transparent 46%),
+                radial-gradient(circle at 22% 84%, rgba(29, 78, 216, 0.30), transparent 48%),
+                #02050d;
+  }
+  .c360-auth-glass {
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.72) 0%, rgba(2, 6, 23, 0.78) 100%);
+    box-shadow: 0 25px 75px -15px rgba(2, 6, 23, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .c360-auth-glass input:not([type="checkbox"]):not([type="hidden"]) {
+    border-radius: 9999px;
+    border-color: rgba(255, 255, 255, 0.22);
+    background-color: rgba(255, 255, 255, 0.04);
+    color: #f8fafc;
+  }
+  .c360-auth-glass input:not([type="checkbox"]):not([type="hidden"])::placeholder {
+    color: rgba(148, 163, 184, 0.85);
+  }
+</style>
+{% endblock %}
+
 {% block body %}
-<div class="min-h-screen grid lg:grid-cols-12">
-  <!-- Left institutional showcase panel -->
-  <section class="relative hidden lg:col-span-6 lg:flex flex-col justify-between overflow-hidden bg-[#0F172A] p-10 text-white">
-    <div class="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-[#4F46E5]/30 blur-3xl"></div>
-    <div class="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#6366F1]/30 blur-3xl"></div>
+<div class="c360-auth-canvas relative flex min-h-screen flex-col justify-between overflow-hidden px-4 py-6 text-white sm:px-8">
+  <!-- Decorative glowing cobalt curved arcs -->
+  <svg
+    class="pointer-events-none absolute inset-0 h-full w-full select-none"
+    viewBox="0 0 1440 900"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+  >
+    <defs>
+      <radialGradient id="c360-arc-top" cx="78%" cy="16%" r="52%">
+        <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.32" />
+        <stop offset="65%" stop-color="#0f172a" stop-opacity="0.16" />
+        <stop offset="100%" stop-color="#02050d" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="c360-arc-bot" cx="18%" cy="88%" r="52%">
+        <stop offset="0%" stop-color="#2563eb" stop-opacity="0.28" />
+        <stop offset="65%" stop-color="#0f172a" stop-opacity="0.14" />
+        <stop offset="100%" stop-color="#02050d" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="c360-rim-top" x1="40%" y1="0%" x2="95%" y2="85%">
+        <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.95" />
+        <stop offset="45%" stop-color="#2563eb" stop-opacity="0.85" />
+        <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0.1" />
+      </linearGradient>
+      <linearGradient id="c360-rim-bot" x1="5%" y1="25%" x2="55%" y2="100%">
+        <stop offset="0%" stop-color="#1e3a8a" stop-opacity="0.15" />
+        <stop offset="55%" stop-color="#2563eb" stop-opacity="0.88" />
+        <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.95" />
+      </linearGradient>
+    </defs>
 
-    <div class="relative z-10 flex items-center justify-between">
-      {% include "components/_logo.html" with logo_text_class="text-white" logo_subtitle="Academic Automation Platform" logo_sub_class="text-slate-300" %}
-      <span class="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-indigo-200">
-        Campus360 • Workspace
-      </span>
-    </div>
+    <!-- Diagonal ambient light seam -->
+    <line x1="120" y1="160" x2="1320" y2="780" stroke="#3b82f6" stroke-opacity="0.16" stroke-width="1.5" />
 
-    <div class="relative z-10 max-w-lg space-y-6">
-      <div class="inline-flex items-center gap-2 rounded-full bg-indigo-500/15 px-3.5 py-1.5 text-xs font-semibold text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
-        <i data-lucide="shield-check" class="h-3.5 w-3.5"></i>
-        Role-Based Institutional Access Control
-      </div>
-      <h1 class="font-display text-4xl font-extrabold leading-tight tracking-tight">
-        Unified Campus Operations for Students, Faculty &amp; Leadership.
-      </h1>
-      <p class="text-base leading-relaxed text-slate-300">
-        Campus360 connects departments, academic calendars, student enrollments, teaching assignments, and institutional governance inside one secure platform.
-      </p>
+    <!-- Top-right glowing crescent arc -->
+    <circle cx="1090" cy="210" r="460" fill="url(#c360-arc-top)" stroke="url(#c360-rim-top)" stroke-width="4" />
 
-      <div class="grid grid-cols-2 gap-4 pt-2">
-        <div class="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
-          <div class="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-[#4F46E5]/30 text-indigo-200">
-            <i data-lucide="lock" class="h-4 w-4"></i>
-          </div>
-          <p class="text-sm font-semibold">Strict Data Isolation</p>
-          <p class="mt-1 text-xs text-slate-300">Scoped records per student, parent, faculty class, and HOD department.</p>
-        </div>
-        <div class="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
-          <div class="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-[#6366F1]/30 text-emerald-200">
-            <i data-lucide="activity" class="h-4 w-4"></i>
-          </div>
-          <p class="text-sm font-semibold">Live Audit Trail</p>
-          <p class="mt-1 text-xs text-slate-300">Real-time session security and institutional login activity tracking.</p>
-        </div>
-      </div>
-    </div>
+    <!-- Bottom-left glowing crescent arc -->
+    <circle cx="290" cy="760" r="440" fill="url(#c360-arc-bot)" stroke="url(#c360-rim-bot)" stroke-width="4" />
+  </svg>
 
-    <div class="relative z-10 flex items-center justify-between border-t border-white/10 pt-5 text-xs text-slate-400">
-      <span>B.Tech Information Technology • Final Year Project</span>
-      <span>PostgreSQL • Django • DRF</span>
-    </div>
-  </section>
+  <!-- Minimal top branding header -->
+  <header class="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between">
+    <a href="{% url 'accounts:login' %}" class="inline-flex items-center">
+      {% include "components/_logo.html" with logo_text_class="text-white" logo_subtitle="Academic Automation" logo_sub_class="text-slate-400" %}
+    </a>
+    <span class="hidden rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-medium text-slate-300 backdrop-blur sm:inline-flex">
+      Institutional Portal
+    </span>
+  </header>
 
-  <!-- Right authentication form panel -->
-  <main class="flex flex-col justify-between px-6 py-8 sm:px-12 lg:col-span-6 lg:px-16">
-    <div class="flex items-center justify-between">
-      <div class="lg:hidden">
-        {% include "components/_logo.html" %}
-      </div>
-      <div class="ml-auto flex items-center gap-2">
-        <button
-          type="button"
-          data-theme-toggle
-          aria-label="Toggle light and dark theme"
-          class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          <i data-lucide="moon" data-theme-icon="moon" class="h-4 w-4"></i>
-          <i data-lucide="sun" data-theme-icon="sun" class="hidden h-4 w-4 text-amber-400"></i>
-          <span>Theme</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="mx-auto my-auto w-full max-w-md py-8">
+  <!-- Centered frosted glass card -->
+  <main class="relative z-10 my-auto flex w-full items-center justify-center py-6">
+    <div class="c360-auth-glass w-full max-w-[420px] rounded-2xl border border-white/15 p-7 backdrop-blur-2xl sm:p-8">
       {% block auth_content %}{% endblock %}
     </div>
-
-    <p class="text-center text-xs text-slate-500 dark:text-slate-400">
-      Institutional accounts are provisioned exclusively by authorized Campus360 administrators.
-    </p>
   </main>
+
+  <footer class="relative z-10 text-center text-[11px] text-slate-400">
+    Campus360 • Secure Role-Based Academic Platform
+  </footer>
 </div>
 {% endblock %}

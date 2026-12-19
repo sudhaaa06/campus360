@@ -13,6 +13,7 @@ from django.contrib.auth.views import (
 )
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+from django.db import DatabaseError
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -32,6 +33,7 @@ from apps.accounts.forms import (
     InstitutionalUserCreateForm,
     ParentProfileEditForm,
     StudentProfileEditForm,
+    StudentRegisterForm,
 )
 from apps.accounts.models import AdminAuditLog, LoginActivity, User
 from apps.accounts.permissions import InstitutionalAdminRequiredMixin
@@ -75,14 +77,18 @@ class CampusLoginView(View):
         return get_firebase_web_config()
 
     def _context(self, request, form: EmailLoginForm, status_code: int = 200):
+        from campus360.firebase_client import validate_firebase_config
+
+        web_cfg = self._firebase_client_config()
         return render(
             request,
             self.template_name,
             {
                 "form": form,
                 "next_url": self._safe_next_url(request),
-                "firebase_web_config": self._firebase_client_config(),
-                "google_signin_enabled": self._firebase_client_config() is not None,
+                "firebase_web_config": web_cfg,
+                "google_signin_enabled": web_cfg is not None,
+                "firebase_diagnostics": validate_firebase_config(log_warnings=False),
             },
             status=status_code,
         )
@@ -120,37 +126,41 @@ class CampusLoginView(View):
             form.add_error(None, f"Too many failed attempts. Please wait {max(1, lock_seconds // 60)} minute(s) before trying again.")
             return self._context(request, form, status_code=429)
 
-        existing = User.objects.filter(email__iexact=email).first()
-        if existing is not None and not existing.is_active:
-            record_login_activity(
-                request,
-                attempted_email=email,
-                user=existing,
-                status=LoginActivity.Status.DISABLED,
-                failure_reason="Institutional account is deactivated.",
-            )
-            form.add_error(None, "This institutional account has been deactivated. Contact your administrator.")
-            return self._context(request, form, status_code=403)
+        try:
+            existing = User.objects.filter(email__iexact=email).first()
+            if existing is not None and not existing.is_active:
+                record_login_activity(
+                    request,
+                    attempted_email=email,
+                    user=existing,
+                    status=LoginActivity.Status.INACTIVE,
+                    failure_reason="Institutional account is deactivated.",
+                )
+                form.add_error(None, "This institutional account has been deactivated. Contact your administrator.")
+                return self._context(request, form, status_code=403)
 
-        user = authenticate(request, username=email, password=password)
-        if user is None:
-            attempts += 1
-            cache.set(rate_key, attempts, timeout=lock_seconds)
-            record_login_activity(
-                request,
-                attempted_email=email,
-                user=existing,
-                status=LoginActivity.Status.FAILED,
-                failure_reason="Invalid email or password.",
-            )
-            form.add_error(None, "Invalid institutional email or password.")
-            return self._context(request, form, status_code=400)
+            user = authenticate(request, username=email, password=password)
+            if user is None:
+                attempts += 1
+                cache.set(rate_key, attempts, timeout=lock_seconds)
+                record_login_activity(
+                    request,
+                    attempted_email=email,
+                    user=existing,
+                    status=LoginActivity.Status.FAILED,
+                    failure_reason="Invalid email or password.",
+                )
+                form.add_error(None, "Invalid institutional email or password.")
+                return self._context(request, form, status_code=400)
 
-        cache.delete(rate_key)
-        login(request, user)
-        request.session.set_expiry(int(getattr(settings, "SESSION_REMEMBER_AGE_SECONDS", 1209600)) if remember_me else 0)
-        request.session["c360_show_landing_loader"] = True
-        record_login_activity(request, attempted_email=user.email, user=user, status=LoginActivity.Status.SUCCESS)
+            cache.delete(rate_key)
+            login(request, user)
+            request.session.set_expiry(int(getattr(settings, "SESSION_REMEMBER_AGE_SECONDS", 1209600)) if remember_me else 0)
+            request.session["c360_show_landing_loader"] = True
+            record_login_activity(request, attempted_email=user.email, user=user, status=LoginActivity.Status.SUCCESS)
+        except DatabaseError:
+            form.add_error(None, "Authentication service is temporarily unable to reach the database. Please try again.")
+            return self._context(request, form, status_code=503)
 
         if user.must_change_password:
             messages.info(request, "Please update your initial password before continuing.")
@@ -160,6 +170,54 @@ class CampusLoginView(View):
         if target_next:
             return redirect(target_next)
         return redirect("accounts:dashboard_redirect")
+
+
+class CampusRegisterView(View):
+    """Self-service student account registration matching the dark glass auth interface."""
+
+    template_name = "accounts/register.html"
+
+    def get(self, request):
+        if getattr(settings, "OPEN_ACCESS_MODE", False):
+            return redirect("accounts:dashboard_redirect")
+        if getattr(request, "user", None) and request.user.is_authenticated:
+            return redirect("accounts:dashboard_redirect")
+        return render(request, self.template_name, {"form": StudentRegisterForm()})
+
+    def post(self, request):
+        if getattr(settings, "OPEN_ACCESS_MODE", False):
+            return redirect("accounts:dashboard_redirect")
+        if getattr(request, "user", None) and request.user.is_authenticated:
+            return redirect("accounts:dashboard_redirect")
+        form = StudentRegisterForm(request.POST)
+        if not form.is_valid():
+            return render(request, self.template_name, {"form": form}, status=400)
+
+        try:
+            user = User.objects.create_user(
+                email=form.cleaned_data["email"],
+                password=form.cleaned_data["password"],
+                full_name=form.cleaned_data["full_name"].strip(),
+                role=User.Role.STUDENT,
+                is_active=True,
+                is_staff=False,
+                is_superuser=False,
+            )
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            request.session.set_expiry(int(getattr(settings, "SESSION_REMEMBER_AGE_SECONDS", 1209600)))
+            request.session["c360_show_landing_loader"] = True
+            record_login_activity(
+                request,
+                attempted_email=user.email,
+                user=user,
+                status=LoginActivity.Status.SUCCESS,
+                failure_reason="Self-service account registration",
+            )
+            messages.success(request, "Welcome to Campus360! Your student account is ready.")
+            return redirect("accounts:dashboard_redirect")
+        except DatabaseError:
+            form.add_error(None, "Registration service is temporarily unable to reach the database. Please try again.")
+            return render(request, self.template_name, {"form": form}, status=503)
 
 
 class GoogleFirebaseLoginView(View):
@@ -187,12 +245,18 @@ class GoogleFirebaseLoginView(View):
 
             claims = verify_firebase_id_token(id_token)
         except Exception as exc:
-            record_login_activity(
-                request,
-                attempted_email="google-oauth@unknown",
-                status=LoginActivity.Status.FAILED,
-                failure_reason=f"Firebase token rejected: {type(exc).__name__}",
-            )
+            err_msg = str(exc).lower()
+            try:
+                record_login_activity(
+                    request,
+                    attempted_email="google-oauth@unknown",
+                    status=LoginActivity.Status.FAILED,
+                    failure_reason=f"Firebase token rejected: {type(exc).__name__}",
+                )
+            except DatabaseError:
+                pass
+            if "expired" in err_msg:
+                return JsonResponse({"error": "Your Google authentication session expired. Please sign in again."}, status=401)
             return JsonResponse({"error": "Google authentication token could not be verified."}, status=401)
 
         firebase_meta = claims.get("firebase") or {}
@@ -201,6 +265,8 @@ class GoogleFirebaseLoginView(View):
         email = (claims.get("email") or (identity_emails[0] if identity_emails else "") or "").strip().lower()
         display_name = (claims.get("name") or "").strip()
         sign_in_provider = firebase_meta.get("sign_in_provider", "")
+        if sign_in_provider and sign_in_provider != "google.com":
+            return JsonResponse({"error": "Only Google Sign-In authentication is accepted on this endpoint."}, status=403)
         raw_verified = claims.get("email_verified")
         email_verified = bool(raw_verified) if raw_verified is not None else (sign_in_provider == "google.com")
 
@@ -221,52 +287,58 @@ class GoogleFirebaseLoginView(View):
                 status=400,
             )
 
-        user = User.objects.filter(email__iexact=email).first()
-        note = "Google Firebase Sign-In"
-        if user is None:
-            if getattr(settings, "FIREBASE_GOOGLE_AUTO_PROVISION", False):
-                user = User.objects.create_user(
-                    email=email,
-                    password=None,
-                    full_name=display_name or email.split("@")[0].replace(".", " ").title(),
-                    role=User.Role.STUDENT,
-                    is_active=True,
-                )
-                note = "Google Firebase Sign-In (Auto-provisioned)"
-            else:
+        try:
+            user = User.objects.filter(email__iexact=email).first()
+            note = "Google Firebase Sign-In"
+            if user is None:
+                if getattr(settings, "FIREBASE_GOOGLE_AUTO_PROVISION", False):
+                    user = User.objects.create_user(
+                        email=email,
+                        password=None,
+                        full_name=display_name or email.split("@")[0].replace(".", " ").title(),
+                        role=User.Role.STUDENT,
+                        is_active=True,
+                    )
+                    note = "Google Firebase Sign-In (Auto-provisioned)"
+                else:
+                    record_login_activity(
+                        request,
+                        attempted_email=email,
+                        status=LoginActivity.Status.FAILED,
+                        failure_reason="Google account email is not registered in Campus360.",
+                    )
+                    return JsonResponse(
+                        {
+                            "error": f"No active Campus360 account found for {email}. Ask an institutional administrator to register this email first."
+                        },
+                        status=403,
+                    )
+
+            if not user.is_active:
                 record_login_activity(
                     request,
                     attempted_email=email,
-                    status=LoginActivity.Status.FAILED,
-                    failure_reason="Google account email is not registered in Campus360.",
+                    user=user,
+                    status=LoginActivity.Status.INACTIVE,
+                    failure_reason="Deactivated account attempted Google Sign-In.",
                 )
-                return JsonResponse(
-                    {
-                        "error": f"No active Campus360 account found for {email}. Ask an institutional administrator to register this email first."
-                    },
-                    status=403,
-                )
+                return JsonResponse({"error": "Your Campus360 account is deactivated."}, status=403)
 
-        if not user.is_active:
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            request.session.set_expiry(int(getattr(settings, "SESSION_REMEMBER_AGE_SECONDS", 1209600)) if remember_me else 0)
+            request.session["c360_show_landing_loader"] = True
             record_login_activity(
                 request,
-                attempted_email=email,
+                attempted_email=user.email,
                 user=user,
-                status=LoginActivity.Status.DISABLED,
-                failure_reason="Deactivated account attempted Google Sign-In.",
+                status=LoginActivity.Status.SUCCESS,
+                failure_reason=note,
             )
-            return JsonResponse({"error": "Your Campus360 account is deactivated."}, status=403)
-
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        request.session.set_expiry(int(getattr(settings, "SESSION_REMEMBER_AGE_SECONDS", 1209600)) if remember_me else 0)
-        request.session["c360_show_landing_loader"] = True
-        record_login_activity(
-            request,
-            attempted_email=user.email,
-            user=user,
-            status=LoginActivity.Status.SUCCESS,
-            failure_reason=note,
-        )
+        except DatabaseError:
+            return JsonResponse(
+                {"error": "Authentication service is temporarily unable to reach the database. Please try again shortly."},
+                status=503,
+            )
         redirect_target = reverse("accounts:password_change") if user.must_change_password else reverse("accounts:dashboard_redirect")
         if not user.must_change_password:
             next_url = (payload.get("next") or "").strip()
@@ -1227,3 +1299,20 @@ def custom_403_view(request, exception=None):
 def custom_404_view(request, exception=None):
     """Render an accessible Campus360 404 Not Found page."""
     return render(request, "errors/404.html", {"exception": exception}, status=404)
+
+
+def csrf_failure_view(request, reason=""):
+    """Handle CSRF verification failures gracefully without exposing raw debug details."""
+    accept = (request.META.get("HTTP_ACCEPT") or "").lower()
+    content_type = (request.content_type or "").lower()
+    if "application/json" in accept or "application/json" in content_type or request.path == "/auth/google-login/":
+        return JsonResponse(
+            {"error": "Security verification failed or your session expired. Please refresh the page and try again."},
+            status=403,
+        )
+    return render(
+        request,
+        "errors/403.html",
+        {"exception": "Security verification failed or your session expired. Please reload the page and sign in again."},
+        status=403,
+    )

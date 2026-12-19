@@ -326,10 +326,15 @@
 
   function initLoadingButtons() {
     document.querySelectorAll("form[data-loading-form]").forEach((form) => {
-      form.addEventListener("submit", () => {
+      form.addEventListener("submit", (event) => {
         if (form.hasAttribute("data-confirm") && form.getAttribute("data-confirmed") !== "true") return;
+        if (form.dataset.submitting === "1") {
+          event.preventDefault();
+          return;
+        }
         const submitBtn = form.querySelector("button[type='submit']");
         if (!submitBtn || submitBtn.disabled) return;
+        form.dataset.submitting = "1";
         const labelEl = submitBtn.querySelector("[data-btn-label]");
         const spinnerEl = submitBtn.querySelector("[data-btn-spinner]");
         const loadingText = submitBtn.getAttribute("data-loading-text") || "Processing...";

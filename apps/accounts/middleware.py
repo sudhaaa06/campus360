@@ -17,6 +17,7 @@ class OpenAccessMiddleware:
         "/manifest.webmanifest",
         "/offline/",
         "/auth/login/",
+        "/auth/register/",
         "/auth/logout/",
         "/auth/google-login/",
     }
@@ -53,7 +54,7 @@ class OpenAccessMiddleware:
         is_authed = bool(user and getattr(user, "is_authenticated", False))
 
         if getattr(settings, "OPEN_ACCESS_MODE", False):
-            if path in {"/auth/login/", "/auth/logout/", "/auth/google-login/"} or path.startswith("/auth/password-reset/"):
+            if path in {"/auth/login/", "/auth/register/", "/auth/logout/", "/auth/google-login/"} or path.startswith("/auth/password-reset/"):
                 return redirect("accounts:dashboard_redirect")
             if not is_authed:
                 default_user = (

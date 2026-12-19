@@ -628,6 +628,8 @@ class Campus360Phase1TestSuite(TestCase):
             self.assertEqual(status_partial["missing_web_variables"], ["FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN"])
             resp_partial = self.client.get(reverse("accounts:login"))
             self.assertNotContains(resp_partial, "campus-google-signin-btn")
+            self.assertContains(resp_partial, "campus-google-signin-unavailable")
+            self.assertContains(resp_partial, "FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN")
 
         # 4. Google login button renders in production mode (DEBUG=False, IS_VERCEL=True) over HTTPS
         with override_settings(
@@ -774,3 +776,197 @@ class Campus360Phase1TestSuite(TestCase):
 
         api_resp = APIClient().get("/api/v1/auth/me/")
         self.assertEqual(api_resp.status_code, 200)
+
+    @override_settings(OPEN_ACCESS_MODE=False, FIREBASE_ENABLED=True, FIREBASE_PROJECT_ID="campus360-test")
+    def test_auth_edge_cases_inactive_expired_db_and_csrf(self):
+        from unittest.mock import patch
+        from django.db import DatabaseError
+        from django.test import Client, RequestFactory
+        from apps.accounts.views import csrf_failure_view
+        from campus360.firebase_client import verify_firebase_id_token
+
+        # Deactivated user rejected cleanly via Email/Password and Google Sign-In with LoginActivity.Status.INACTIVE
+        disabled_user = User.objects.create_user(
+            email="disabled.student@test.edu",
+            password=self.test_secret,
+            full_name="Disabled Student",
+            role=User.Role.STUDENT,
+            is_active=False,
+        )
+        r_disabled_pw = self.client.post(
+            reverse("accounts:login"),
+            {"email": disabled_user.email, "password": self.test_secret},
+        )
+        self.assertEqual(r_disabled_pw.status_code, 403)
+        self.assertTrue(
+            LoginActivity.objects.filter(
+                attempted_email=disabled_user.email, status=LoginActivity.Status.INACTIVE
+            ).exists()
+        )
+
+        with patch(
+            "campus360.firebase_client.verify_firebase_id_token",
+            return_value={
+                "uid": "disabled-uid",
+                "email": disabled_user.email,
+                "email_verified": True,
+                "firebase": {"sign_in_provider": "google.com"},
+            },
+        ):
+            r_disabled_g = self.client.post(
+                reverse("accounts:google_login"),
+                data='{"idToken":"disabled-tok"}',
+                content_type="application/json",
+            )
+            self.assertEqual(r_disabled_g.status_code, 403)
+
+        # Non-Google sign-in provider rejected with 403
+        with patch(
+            "campus360.firebase_client.verify_firebase_id_token",
+            return_value={
+                "uid": "anon-uid",
+                "email": self.student_ita_user.email,
+                "email_verified": True,
+                "firebase": {"sign_in_provider": "anonymous"},
+            },
+        ):
+            r_non_google = self.client.post(
+                reverse("accounts:google_login"),
+                data='{"idToken":"anon-tok"}',
+                content_type="application/json",
+            )
+            self.assertEqual(r_non_google.status_code, 403)
+
+        # Expired token and wrong audience rejected inside verify_firebase_id_token
+        with patch(
+            "google.oauth2.id_token.verify_firebase_token",
+            return_value={
+                "iss": "https://securetoken.google.com/campus360-test",
+                "aud": "campus360-test",
+                "sub": "u1",
+                "exp": 1000,
+            },
+        ):
+            with self.assertRaises(ValueError):
+                verify_firebase_id_token("expired.jwt.tok")
+
+        with patch(
+            "google.oauth2.id_token.verify_firebase_token",
+            return_value={
+                "iss": "https://securetoken.google.com/campus360-test",
+                "aud": "wrong-project",
+                "sub": "u1",
+            },
+        ):
+            with self.assertRaises(ValueError):
+                verify_firebase_id_token("wrong-aud.jwt.tok")
+
+        # Expired token rejected cleanly by GoogleFirebaseLoginView with friendly 401
+        with patch(
+            "campus360.firebase_client.verify_firebase_id_token",
+            side_effect=ValueError("Firebase authentication token has expired."),
+        ):
+            r_exp = self.client.post(
+                reverse("accounts:google_login"),
+                data='{"idToken":"exp-tok"}',
+                content_type="application/json",
+            )
+            self.assertEqual(r_exp.status_code, 401)
+            self.assertIn("expired", r_exp.json()["error"].lower())
+
+        # Database connection failure handled gracefully without traceback (503)
+        with patch.object(User.objects, "filter", side_effect=DatabaseError("db down")):
+            r_db_pw = self.client.post(
+                reverse("accounts:login"),
+                {"email": self.student_ita_user.email, "password": self.test_secret},
+            )
+            self.assertEqual(r_db_pw.status_code, 503)
+            with patch(
+                "campus360.firebase_client.verify_firebase_id_token",
+                return_value={
+                    "uid": "stu-uid",
+                    "email": self.student_ita_user.email,
+                    "email_verified": True,
+                    "firebase": {"sign_in_provider": "google.com"},
+                },
+            ):
+                r_db_g = self.client.post(
+                    reverse("accounts:google_login"),
+                    data='{"idToken":"db-err-tok"}',
+                    content_type="application/json",
+                )
+                self.assertEqual(r_db_g.status_code, 503)
+
+        # CSRF failure view returns JSON 403 for JSON/Google login requests and clean 403 for HTML
+        csrf_client = Client(enforce_csrf_checks=True)
+        r_csrf_blocked = csrf_client.post(
+            reverse("accounts:google_login"),
+            data='{"idToken":"no-csrf"}',
+            content_type="application/json",
+        )
+        self.assertEqual(r_csrf_blocked.status_code, 403)
+
+        rf = RequestFactory()
+        json_req = rf.post("/auth/google-login/", HTTP_ACCEPT="application/json")
+        json_resp = csrf_failure_view(json_req, reason="CSRF cookie not set.")
+        self.assertEqual(json_resp.status_code, 403)
+        self.assertIn(b"Security verification failed", json_resp.content)
+
+    @override_settings(OPEN_ACCESS_MODE=False)
+    def test_self_service_student_registration_flow(self):
+        # Login page exposes Register CTA link cleanly
+        login_resp = self.client.get(reverse("accounts:login"))
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertContains(login_resp, reverse("accounts:register"))
+        self.assertContains(login_resp, "Register")
+
+        # Unauthenticated GET /auth/register/ renders cleanly
+        reg_get = self.client.get(reverse("accounts:register"))
+        self.assertEqual(reg_get.status_code, 200)
+        self.assertContains(reg_get, "Register")
+        self.assertContains(reg_get, reverse("accounts:login"))
+
+        # Valid registration forces STUDENT role (even if client injects role=SUPER_ADMIN) & logs in
+        reg_pw = "FreshStudent!2026#"
+        reg_ok = self.client.post(
+            reverse("accounts:register"),
+            {
+                "full_name": "Meera Nair",
+                "email": "meera.signup@test.edu",
+                "password": reg_pw,
+                "confirm_password": reg_pw,
+                "role": User.Role.SUPER_ADMIN,
+            },
+            follow=True,
+        )
+        self.assertRedirects(reg_ok, reverse("accounts:dashboard_role", kwargs={"role_slug": "student"}))
+        created = User.objects.get(email="meera.signup@test.edu")
+        self.assertEqual(created.role, User.Role.STUDENT)
+        self.assertFalse(created.is_staff)
+        self.assertFalse(created.is_superuser)
+
+        # Logout and reject duplicate email or mismatched password
+        self.client.post(reverse("accounts:logout"))
+        dup_resp = self.client.post(
+            reverse("accounts:register"),
+            {
+                "full_name": "Duplicate User",
+                "email": "meera.signup@test.edu",
+                "password": reg_pw,
+                "confirm_password": reg_pw,
+            },
+        )
+        self.assertEqual(dup_resp.status_code, 400)
+        self.assertContains(dup_resp, "already exists", status_code=400)
+
+        mismatch_resp = self.client.post(
+            reverse("accounts:register"),
+            {
+                "full_name": "Mismatch User",
+                "email": "mismatch@test.edu",
+                "password": reg_pw,
+                "confirm_password": "Different!Password99",
+            },
+        )
+        self.assertEqual(mismatch_resp.status_code, 400)
+        self.assertContains(mismatch_resp, "Passwords do not match", status_code=400)

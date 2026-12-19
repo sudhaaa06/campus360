@@ -184,3 +184,68 @@ class ParentProfileEditForm(forms.ModelForm):
         widgets = {
             "address": forms.Textarea(attrs={"rows": 3, "placeholder": "Residential address"}),
         }
+
+
+class StudentRegisterForm(forms.Form):
+    """Self-service registration form strictly creating Student accounts only."""
+
+    full_name = forms.CharField(
+        label="Full Name",
+        max_length=150,
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "name",
+                "placeholder": "Full name",
+                "required": True,
+            }
+        ),
+    )
+    email = forms.EmailField(
+        label="Institutional Email",
+        max_length=254,
+        widget=forms.EmailInput(
+            attrs={
+                "autocomplete": "email",
+                "placeholder": "name@campus360.edu",
+                "required": True,
+            }
+        ),
+    )
+    password = forms.CharField(
+        label="Password",
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={
+                "autocomplete": "new-password",
+                "placeholder": "Create a strong password",
+                "required": True,
+            }
+        ),
+    )
+    confirm_password = forms.CharField(
+        label="Confirm Password",
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={
+                "autocomplete": "new-password",
+                "placeholder": "Confirm password",
+                "required": True,
+            }
+        ),
+    )
+
+    def clean_email(self) -> str:
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("An account with this email already exists. Please login instead.")
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+        password = cleaned.get("password")
+        confirm = cleaned.get("confirm_password")
+        if password and confirm and password != confirm:
+            self.add_error("confirm_password", "Passwords do not match.")
+        if password:
+            validate_password(password)
+        return cleaned
