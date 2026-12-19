@@ -576,3 +576,178 @@ class Campus360Phase1TestSuite(TestCase):
         call_command("seed_demo", stdout=StringIO())
         for role_value, _ in User.Role.choices:
             self.assertTrue(User.objects.filter(role=role_value).exists(), f"Missing demo user for {role_value}")
+
+    def test_firebase_vercel_google_signin_scenarios(self):
+        from unittest.mock import patch
+        from django.test import Client
+        from campus360.firebase_client import get_firebase_status, get_firebase_web_config, validate_firebase_config
+        from campus360.settings import _env_bool, _env_str
+
+        valid_web_cfg = {
+            "apiKey": "test-api-key",
+            "authDomain": "campus360-test.firebaseapp.com",
+            "projectId": "campus360-test",
+            "storageBucket": "campus360-test.firebasestorage.app",
+            "messagingSenderId": "1234567890",
+            "appId": "1:1234567890:web:abc123",
+        }
+
+        # Env helpers strip accidental whitespace and surrounding quotes (e.g. from Vercel UI copy-paste)
+        with patch.dict("os.environ", {"FIREBASE_ENABLED": ' "True" ', "FIREBASE_PROJECT_ID": " 'campus360-test' "}):
+            self.assertTrue(_env_bool("FIREBASE_ENABLED", default=False))
+            self.assertEqual(_env_str("FIREBASE_PROJECT_ID"), "campus360-test")
+
+        # 1. Firebase enabled with valid configuration
+        with override_settings(FIREBASE_ENABLED=True, FIREBASE_PROJECT_ID="campus360-test", FIREBASE_WEB_CONFIG=valid_web_cfg):
+            diag = validate_firebase_config()
+            self.assertTrue(diag["enabled"])
+            self.assertTrue(diag["web_configured"])
+            self.assertTrue(diag["google_signin_enabled"])
+            self.assertEqual(diag["missing_variables"], [])
+            self.assertIsNotNone(get_firebase_web_config())
+
+        # 2. Firebase disabled -> Google Sign-In disabled & missing from login page
+        with override_settings(FIREBASE_ENABLED=False, FIREBASE_PROJECT_ID="campus360-test", FIREBASE_WEB_CONFIG=valid_web_cfg):
+            self.assertFalse(validate_firebase_config()["google_signin_enabled"])
+            self.assertIsNone(get_firebase_web_config())
+            resp_disabled = self.client.get(reverse("accounts:login"))
+            self.assertEqual(resp_disabled.status_code, 200)
+            self.assertNotContains(resp_disabled, "campus-google-signin-btn")
+            post_disabled = self.client.post(reverse("accounts:google_login"), data='{"idToken":"tok"}', content_type="application/json")
+            self.assertEqual(post_disabled.status_code, 503)
+
+        # 3. Missing Firebase configuration -> identifies exact missing var names without exposing secrets
+        partial_cfg = {**valid_web_cfg, "apiKey": "", "authDomain": ""}
+        with override_settings(FIREBASE_ENABLED=True, FIREBASE_PROJECT_ID="campus360-test", FIREBASE_WEB_CONFIG=partial_cfg):
+            status_partial = get_firebase_status()
+            self.assertFalse(status_partial["google_signin_enabled"])
+            self.assertEqual(status_partial["missing_web_variables"], ["FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN"])
+            resp_partial = self.client.get(reverse("accounts:login"))
+            self.assertNotContains(resp_partial, "campus-google-signin-btn")
+
+        # 4. Google login button renders in production mode (DEBUG=False, IS_VERCEL=True) over HTTPS
+        with override_settings(
+            DEBUG=False,
+            IS_VERCEL=True,
+            ALLOWED_HOSTS=[".vercel.app", "campus360-ruddy.vercel.app", "testserver"],
+            CSRF_TRUSTED_ORIGINS=["https://*.vercel.app", "https://campus360-ruddy.vercel.app"],
+            FIREBASE_ENABLED=True,
+            FIREBASE_PROJECT_ID="campus360-test",
+            FIREBASE_WEB_CONFIG=valid_web_cfg,
+        ):
+            prod_client = Client(enforce_csrf_checks=True)
+            prod_login = prod_client.get(
+                reverse("accounts:login"),
+                HTTP_HOST="campus360-ruddy.vercel.app",
+                secure=True,
+            )
+            self.assertEqual(prod_login.status_code, 200)
+            self.assertContains(prod_login, "campus-google-signin-btn")
+            self.assertContains(prod_login, "campus-firebase-web-config")
+            self.assertIn("csrfmiddlewaretoken", prod_login.content.decode("utf-8"))
+
+            csrf_token = prod_client.cookies["csrftoken"].value
+
+            # 5 & 6. CSRF-protected POST: invalid/expired token rejected with 401
+            with patch("campus360.firebase_client.verify_firebase_id_token", side_effect=ValueError("Token expired")):
+                bad_tok = prod_client.post(
+                    reverse("accounts:google_login"),
+                    data='{"idToken":"expired-token"}',
+                    content_type="application/json",
+                    HTTP_X_CSRFTOKEN=csrf_token,
+                    HTTP_HOST="campus360-ruddy.vercel.app",
+                    HTTP_ORIGIN="https://campus360-ruddy.vercel.app",
+                    secure=True,
+                )
+                self.assertEqual(bad_tok.status_code, 401)
+
+            # 10. Unregistered Google account rejected cleanly with 403 (never auto-creates admin)
+            with override_settings(FIREBASE_GOOGLE_AUTO_PROVISION=False):
+                with patch(
+                    "campus360.firebase_client.verify_firebase_id_token",
+                    return_value={"uid": "unreg-1", "email": "unregistered.user@gmail.com", "email_verified": True},
+                ):
+                    unreg = prod_client.post(
+                        reverse("accounts:google_login"),
+                        data='{"idToken":"valid-tok-unreg"}',
+                        content_type="application/json",
+                        HTTP_X_CSRFTOKEN=csrf_token,
+                        HTTP_HOST="campus360-ruddy.vercel.app",
+                        HTTP_ORIGIN="https://campus360-ruddy.vercel.app",
+                        secure=True,
+                    )
+                    self.assertEqual(unreg.status_code, 403)
+                    self.assertFalse(User.objects.filter(email="unregistered.user@gmail.com").exists())
+
+            # 7, 11, 12. Registered Student Google login, session persistence on refresh, logout, and login again
+            with patch(
+                "campus360.firebase_client.verify_firebase_id_token",
+                return_value={"uid": "stu-uid-1", "email": self.student_ita_user.email, "email_verified": True},
+            ):
+                stu_ok = prod_client.post(
+                    reverse("accounts:google_login"),
+                    data='{"idToken":"valid-stu-tok","remember_me":true}',
+                    content_type="application/json",
+                    HTTP_X_CSRFTOKEN=csrf_token,
+                    HTTP_HOST="campus360-ruddy.vercel.app",
+                    HTTP_ORIGIN="https://campus360-ruddy.vercel.app",
+                    secure=True,
+                )
+                self.assertEqual(stu_ok.status_code, 200)
+                dash_stu = prod_client.get(reverse("accounts:dashboard_redirect"), follow=True, HTTP_HOST="campus360-ruddy.vercel.app", secure=True)
+                self.assertRedirects(dash_stu, reverse("accounts:dashboard_role", kwargs={"role_slug": "student"}))
+                # Refresh persists session
+                refresh_stu = prod_client.get(reverse("accounts:dashboard_role", kwargs={"role_slug": "student"}), HTTP_HOST="campus360-ruddy.vercel.app", secure=True)
+                self.assertEqual(refresh_stu.status_code, 200)
+
+                # Logout clears session
+                csrf_authed = prod_client.cookies["csrftoken"].value
+                out = prod_client.post(
+                    reverse("accounts:logout"),
+                    HTTP_X_CSRFTOKEN=csrf_authed,
+                    HTTP_HOST="campus360-ruddy.vercel.app",
+                    HTTP_ORIGIN="https://campus360-ruddy.vercel.app",
+                    secure=True,
+                )
+                self.assertEqual(out.status_code, 302)
+                after_out = prod_client.get(reverse("accounts:dashboard_role", kwargs={"role_slug": "student"}), HTTP_HOST="campus360-ruddy.vercel.app", secure=True)
+                self.assertEqual(after_out.status_code, 302)
+
+                # Re-fetch CSRF token and log in again
+                prod_client.get(reverse("accounts:login"), HTTP_HOST="campus360-ruddy.vercel.app", secure=True)
+                csrf_relogin = prod_client.cookies["csrftoken"].value
+                stu_relogin = prod_client.post(
+                    reverse("accounts:google_login"),
+                    data='{"idToken":"valid-stu-tok-2","remember_me":true}',
+                    content_type="application/json",
+                    HTTP_X_CSRFTOKEN=csrf_relogin,
+                    HTTP_HOST="campus360-ruddy.vercel.app",
+                    HTTP_ORIGIN="https://campus360-ruddy.vercel.app",
+                    secure=True,
+                )
+                self.assertEqual(stu_relogin.status_code, 200)
+
+            # 8 & 9. Registered Faculty and Registered Administrator Google login redirect to correct role dashboards
+            for target_user, expected_slug in (
+                (self.faculty_ita_user, "faculty"),
+                (self.super_admin, "super-admin"),
+            ):
+                role_client = Client(enforce_csrf_checks=True)
+                role_client.get(reverse("accounts:login"), HTTP_HOST="campus360-ruddy.vercel.app", secure=True)
+                role_csrf = role_client.cookies["csrftoken"].value
+                with patch(
+                    "campus360.firebase_client.verify_firebase_id_token",
+                    return_value={"uid": f"uid-{expected_slug}", "email": target_user.email, "email_verified": True},
+                ):
+                    r_login = role_client.post(
+                        reverse("accounts:google_login"),
+                        data='{"idToken":"role-tok"}',
+                        content_type="application/json",
+                        HTTP_X_CSRFTOKEN=role_csrf,
+                        HTTP_HOST="campus360-ruddy.vercel.app",
+                        HTTP_ORIGIN="https://campus360-ruddy.vercel.app",
+                        secure=True,
+                    )
+                    self.assertEqual(r_login.status_code, 200)
+                    r_dash = role_client.get(reverse("accounts:dashboard_redirect"), follow=True, HTTP_HOST="campus360-ruddy.vercel.app", secure=True)
+                    self.assertRedirects(r_dash, reverse("accounts:dashboard_role", kwargs={"role_slug": expected_slug}))

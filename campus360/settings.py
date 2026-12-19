@@ -10,16 +10,27 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=False)
 
 IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") or os.environ.get("VERCEL_URL"))
 
 
-def _env_bool(name: str, default: bool = False) -> bool:
-    value = os.environ.get(name)
-    if value is None:
+def _env_str(name: str, default: str = "") -> str:
+    """Read an environment variable safely, trimming outer whitespace and matching quotes."""
+    raw = os.environ.get(name)
+    if raw is None:
         return default
-    return value.strip().lower() in {"1", "true", "yes", "on"}
+    cleaned = raw.strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {'"', "'"}:
+        cleaned = cleaned[1:-1].strip()
+    return cleaned
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    value = _env_str(name, "")
+    if not value:
+        return default
+    return value.lower() in {"1", "true", "yes", "on"}
 
 
 DEBUG = _env_bool("DJANGO_DEBUG", default=False)
@@ -41,7 +52,12 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 if IS_VERCEL:
-    for vercel_host in (".vercel.app", os.environ.get("VERCEL_URL", "").strip()):
+    for vercel_host in (
+        ".vercel.app",
+        _env_str("VERCEL_URL"),
+        _env_str("VERCEL_BRANCH_URL"),
+        _env_str("VERCEL_PROJECT_PRODUCTION_URL"),
+    ):
         if vercel_host and vercel_host not in ALLOWED_HOSTS:
             ALLOWED_HOSTS.append(vercel_host)
 
@@ -56,9 +72,13 @@ CSRF_TRUSTED_ORIGINS = [
 if IS_VERCEL:
     if "https://*.vercel.app" not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
-    vercel_url = os.environ.get("VERCEL_URL", "").strip()
-    if vercel_url and f"https://{vercel_url}" not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(f"https://{vercel_url}")
+    for vercel_host in (
+        _env_str("VERCEL_URL"),
+        _env_str("VERCEL_BRANCH_URL"),
+        _env_str("VERCEL_PROJECT_PRODUCTION_URL"),
+    ):
+        if vercel_host and f"https://{vercel_host}" not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(f"https://{vercel_host}")
 
 INSTALLED_APPS = [
     *(["daphne"] if importlib.util.find_spec("daphne") else []),
@@ -226,18 +246,18 @@ AI_RATE_LIMIT_PER_MINUTE = int(os.environ.get("AI_RATE_LIMIT_PER_MINUTE", "20"))
 
 # Firebase & Cloud Firestore Configuration (optional; Campus360 works with SQLite/PostgreSQL without it)
 FIREBASE_ENABLED = _env_bool("FIREBASE_ENABLED", default=False)
-FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "").strip()
-FIREBASE_DATABASE_ID = os.environ.get("FIREBASE_DATABASE_ID", "(default)").strip() or "(default)"
-FIREBASE_CREDENTIALS_PATH = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
-FIRESTORE_EMULATOR_HOST = os.environ.get("FIRESTORE_EMULATOR_HOST", "").strip()
+FIREBASE_PROJECT_ID = _env_str("FIREBASE_PROJECT_ID")
+FIREBASE_DATABASE_ID = _env_str("FIREBASE_DATABASE_ID", "(default)") or "(default)"
+FIREBASE_CREDENTIALS_PATH = _env_str("GOOGLE_APPLICATION_CREDENTIALS")
+FIRESTORE_EMULATOR_HOST = _env_str("FIRESTORE_EMULATOR_HOST")
 FIREBASE_GOOGLE_AUTO_PROVISION = _env_bool("FIREBASE_GOOGLE_AUTO_PROVISION", default=False)
 FIREBASE_WEB_CONFIG = {
-    "apiKey": os.environ.get("FIREBASE_API_KEY", "").strip(),
-    "authDomain": os.environ.get("FIREBASE_AUTH_DOMAIN", "").strip(),
+    "apiKey": _env_str("FIREBASE_API_KEY"),
+    "authDomain": _env_str("FIREBASE_AUTH_DOMAIN"),
     "projectId": FIREBASE_PROJECT_ID,
-    "storageBucket": os.environ.get("FIREBASE_STORAGE_BUCKET", "").strip(),
-    "messagingSenderId": os.environ.get("FIREBASE_MESSAGING_SENDER_ID", "").strip(),
-    "appId": os.environ.get("FIREBASE_APP_ID", "").strip(),
+    "storageBucket": _env_str("FIREBASE_STORAGE_BUCKET"),
+    "messagingSenderId": _env_str("FIREBASE_MESSAGING_SENDER_ID"),
+    "appId": _env_str("FIREBASE_APP_ID"),
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

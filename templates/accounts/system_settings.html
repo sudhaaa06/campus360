@@ -67,8 +67,11 @@
         <p class="mt-1 font-semibold text-slate-900 dark:text-white">{{ firebase_status.database_id }}</p>
       </div>
       <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-        <p class="text-slate-500">Web SDK Env</p>
-        <p class="mt-1 font-semibold text-slate-900 dark:text-white">{{ firebase_status.web_configured|yesno:"Configured,Missing Keys" }}</p>
+        <p class="text-slate-500">Web SDK &amp; Google Sign-In</p>
+        <p class="mt-1 font-semibold text-slate-900 dark:text-white">{{ firebase_status.google_signin_enabled|yesno:"Ready,Disabled / Incomplete" }}</p>
+        {% if firebase_status.missing_variables %}
+          <p class="mt-1 text-[11px] text-amber-600 dark:text-amber-400">Missing: {{ firebase_status.missing_variables|join:", " }}</p>
+        {% endif %}
       </div>
       <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
         <p class="text-slate-500">Server Credentials &amp; SDK</p>

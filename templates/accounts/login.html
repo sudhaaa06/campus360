@@ -178,10 +178,12 @@
   async function completeDjangoGoogleLogin(user, accessToken = "") {
     const idToken = await user.getIdToken();
     const rememberEl = document.getElementById("id_remember_me");
+    const nextEl = document.querySelector("input[name='next']");
     const verifyUrl = googleBtn.getAttribute("data-google-login-url");
 
     const resp = await fetch(verifyUrl, {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
         "X-CSRFToken": getCsrfToken(),
@@ -190,6 +192,7 @@
         idToken,
         accessToken,
         remember_me: rememberEl ? rememberEl.checked : true,
+        next: nextEl ? nextEl.value : "",
       }),
     });
     const data = await resp.json().catch(() => ({}));
@@ -197,6 +200,7 @@
       showGoogleError(data.error || "Google Sign-In failed. Ensure your Google email is registered in Campus360.");
       return false;
     }
+    if (googleLabel) googleLabel.textContent = "Redirecting...";
     window.location.href = data.redirect_url;
     return true;
   }
@@ -207,59 +211,83 @@
       window.location.replace(target);
     }
 
-    const firebaseConfig = JSON.parse(cfgEl.textContent || "{}");
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const provider = new GoogleAuthProvider();
-    provider.addScope("email");
-    provider.addScope("profile");
-    provider.setCustomParameters({ prompt: "select_account" });
+    let auth = null;
+    let provider = null;
+    try {
+      const firebaseConfig = JSON.parse(cfgEl.textContent || "{}");
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      provider = new GoogleAuthProvider();
+      provider.addScope("email");
+      provider.addScope("profile");
+      provider.setCustomParameters({ prompt: "select_account" });
+    } catch (initErr) {
+      showGoogleError("Firebase Web SDK could not be initialized. Check your Firebase project environment configuration.");
+    }
 
-    // Complete redirect fallback flow if popup was blocked previously
-    getRedirectResult(auth)
-      .then(async (result) => {
-        if (result && result.user) {
-          if (googleLabel) googleLabel.textContent = "Signing you in...";
-          googleBtn.disabled = true;
-          const cred = GoogleAuthProvider.credentialFromResult(result);
-          await completeDjangoGoogleLogin(result.user, cred?.accessToken || "");
-        }
-      })
-      .catch((err) => {
-        if (err && err.message) showGoogleError(err.message);
-      });
+    if (auth && provider) {
+      // Complete redirect fallback flow if popup was blocked previously
+      getRedirectResult(auth)
+        .then(async (result) => {
+          if (result && result.user) {
+            if (googleLabel) googleLabel.textContent = "Signing you in...";
+            googleBtn.disabled = true;
+            const cred = GoogleAuthProvider.credentialFromResult(result);
+            const ok = await completeDjangoGoogleLogin(result.user, cred?.accessToken || "");
+            if (!ok) {
+              googleBtn.disabled = false;
+              if (googleLabel) googleLabel.textContent = "Sign in with Google";
+            }
+          }
+        })
+        .catch((err) => {
+          if (err && err.message) showGoogleError(err.message);
+        });
 
-    googleBtn.addEventListener("click", async () => {
-      if (errorBox) errorBox.classList.add("hidden");
-      if (window.location.hostname === "127.0.0.1") {
-        window.location.replace(window.location.href.replace("://127.0.0.1", "://localhost"));
-        return;
-      }
-      googleBtn.disabled = true;
-      if (googleLabel) googleLabel.textContent = "Connecting to Google...";
-
-      try {
-        const result = await signInWithPopup(auth, provider);
-        const cred = GoogleAuthProvider.credentialFromResult(result);
-        await completeDjangoGoogleLogin(result.user, cred?.accessToken || "");
-      } catch (err) {
-        const code = err && err.code ? String(err.code) : "";
-        if (code === "auth/popup-blocked") {
-          await signInWithRedirect(auth, provider);
+      googleBtn.addEventListener("click", async () => {
+        if (errorBox) errorBox.classList.add("hidden");
+        if (window.location.hostname === "127.0.0.1") {
+          window.location.replace(window.location.href.replace("://127.0.0.1", "://localhost"));
           return;
         }
-        if (code === "auth/popup-closed-by-user") {
-          showGoogleError("Google sign-in window was closed before completing authentication.");
-        } else if (code === "auth/unauthorized-domain") {
-          window.location.replace(window.location.href.replace("://127.0.0.1", "://localhost"));
-        } else {
-          showGoogleError((err && err.message) || "Unable to complete Google Sign-In.");
+        googleBtn.disabled = true;
+        if (googleLabel) googleLabel.textContent = "Connecting to Google...";
+        let redirected = false;
+
+        try {
+          const result = await signInWithPopup(auth, provider);
+          if (googleLabel) googleLabel.textContent = "Verifying session...";
+          const cred = GoogleAuthProvider.credentialFromResult(result);
+          redirected = await completeDjangoGoogleLogin(result.user, cred?.accessToken || "");
+        } catch (err) {
+          const code = err && err.code ? String(err.code) : "";
+          if (code === "auth/popup-blocked") {
+            await signInWithRedirect(auth, provider);
+            redirected = true;
+            return;
+          }
+          if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+            showGoogleError("Google sign-in window was closed before completing authentication.");
+          } else if (code === "auth/unauthorized-domain") {
+            if (window.location.hostname === "127.0.0.1") {
+              window.location.replace(window.location.href.replace("://127.0.0.1", "://localhost"));
+              redirected = true;
+              return;
+            }
+            showGoogleError(
+              `Unauthorized domain (${window.location.hostname}). Authorize this hostname in Firebase Console → Authentication → Settings → Authorized domains.`
+            );
+          } else {
+            showGoogleError((err && err.message) || "Unable to complete Google Sign-In.");
+          }
+        } finally {
+          if (!redirected) {
+            googleBtn.disabled = false;
+            if (googleLabel) googleLabel.textContent = "Sign in with Google";
+          }
         }
-      } finally {
-        googleBtn.disabled = false;
-        if (googleLabel) googleLabel.textContent = "Sign in with Google";
-      }
-    });
+      });
+    }
   }
 </script>
 {% endif %}

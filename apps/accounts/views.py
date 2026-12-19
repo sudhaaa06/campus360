@@ -70,12 +70,9 @@ class CampusLoginView(View):
         return ""
 
     def _firebase_client_config(self) -> dict | None:
-        if not getattr(settings, "FIREBASE_ENABLED", False):
-            return None
-        cfg = getattr(settings, "FIREBASE_WEB_CONFIG", {})
-        if cfg.get("apiKey") and cfg.get("authDomain") and cfg.get("projectId") and cfg.get("appId"):
-            return cfg
-        return None
+        from campus360.firebase_client import get_firebase_web_config
+
+        return get_firebase_web_config()
 
     def _context(self, request, form: EmailLoginForm, status_code: int = 200):
         return render(
@@ -265,6 +262,10 @@ class GoogleFirebaseLoginView(View):
             failure_reason=note,
         )
         redirect_target = reverse("accounts:password_change") if user.must_change_password else reverse("accounts:dashboard_redirect")
+        if not user.must_change_password:
+            next_url = (payload.get("next") or "").strip()
+            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+                redirect_target = next_url
         return JsonResponse({"ok": True, "redirect_url": redirect_target, "role": user.get_role_display()})
 
 
