@@ -1,0 +1,97 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Subjects Explorer — Campus360{% endblock %}
+{% block page_title %}Subjects Directory{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:overview' as acad_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Academics" parent_url=acad_url current_label="Subjects" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <form method="get" class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="relative">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"></i>
+          <input type="search" name="q" value="{{ search_query }}" placeholder="Search subject code or title..." class="w-56 rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 dark:border-slate-700 dark:bg-slate-950">
+        </div>
+        <select name="course" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Courses</option>
+          {% for c in courses %}
+            <option value="{{ c.pk }}" {% if selected_course == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.code }} — {{ c.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="semester" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Semesters</option>
+          {% for n in semester_choices %}
+            <option value="{{ n }}" {% if selected_semester == n|stringformat:"s" %}selected{% endif %}>Semester {{ n }}</option>
+          {% endfor %}
+        </select>
+        <select name="type" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Categories</option>
+          {% for val, label in subject_types %}
+            <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white hover:bg-[#4338CA]">Filter</button>
+        {% if search_query or selected_course or selected_semester or selected_type %}
+          <a href="{% url 'academics:subjects' %}" class="rounded-xl border border-slate-300 px-3 py-2 font-semibold dark:border-slate-700">Reset</a>
+        {% endif %}
+      </form>
+
+      {% if request.user.is_institutional_admin %}
+      <a href="{% url 'academics:subject_create' %}?next={% url 'academics:subjects' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+        <i data-lucide="plus" class="h-3.5 w-3.5"></i> Add Subject
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="c360-card overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <table class="min-w-full text-left text-xs">
+      <thead class="border-b border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+        <tr>
+          <th class="px-4 py-3 font-bold">Code</th>
+          <th class="px-4 py-3 font-bold">Subject Name</th>
+          <th class="px-4 py-3 font-bold">Course</th>
+          <th class="px-4 py-3 font-bold">Semester</th>
+          <th class="px-4 py-3 font-bold">Credits</th>
+          <th class="px-4 py-3 font-bold">Category</th>
+          <th class="px-4 py-3 text-right font-bold">Details</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for s in subjects %}
+        <tr class="transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+          <td class="px-4 py-3 font-mono font-bold text-slate-800 dark:text-slate-200">{{ s.code }}</td>
+          <td class="px-4 py-3 font-semibold">
+            <a href="{% url 'academics:subject_detail' s.pk %}" class="text-[#4F46E5] hover:underline dark:text-indigo-400">{{ s.name }}</a>
+          </td>
+          <td class="px-4 py-3">{{ s.course.code }} — {{ s.course.name }}</td>
+          <td class="px-4 py-3">Sem {{ s.semester_number }}</td>
+          <td class="px-4 py-3">{{ s.credits }}</td>
+          <td class="px-4 py-3">
+            <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">
+              {{ s.get_subject_type_display }}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-right">
+            <a href="{% url 'academics:subject_detail' s.pk %}" class="rounded-lg bg-[#4F46E5] px-3 py-1.5 font-semibold text-white hover:bg-[#4338CA]">View Details</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="7" class="p-6">
+            {% include "components/_empty_state.html" with empty_title="No matching subjects found" empty_desc="Try clearing the filters or browse by Course from the Academics menu." %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "components/_pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

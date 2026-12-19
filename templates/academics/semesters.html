@@ -1,0 +1,135 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}My Semesters — Campus360{% endblock %}
+{% block page_title %}Semester Navigator{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:overview' as acad_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Academics" parent_url=acad_url current_label="Semester" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Enrolled Course Header / Selector -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        {% if selected_course %}
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-lg bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-bold dark:bg-slate-800">{{ selected_course.code }}</span>
+            {% if enrolled_course and enrolled_course.pk == selected_course.pk %}
+              <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                Enrolled Programme{% if current_semester_number %} • Semester {{ current_semester_number }}{% endif %}
+              </span>
+            {% endif %}
+          </div>
+          <h2 class="mt-1.5 font-display text-lg font-bold text-slate-900 dark:text-white">{{ selected_course.name }}</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            {{ selected_course.department.name }} • {{ selected_course.total_semesters }} Semesters • Click any semester card to view subjects
+          </p>
+        {% else %}
+          <h2 class="font-display text-base font-bold">No Courses Configured</h2>
+        {% endif %}
+      </div>
+
+      {% if courses %}
+      <form method="get" class="flex items-center gap-2 text-xs">
+        <select name="course" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          {% for c in courses %}
+            <option value="{{ c.pk }}" {% if selected_course and selected_course.pk == c.pk %}selected{% endif %}>{{ c.code }} — {{ c.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white hover:bg-[#4338CA]">Switch Course</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Semester Progress Cards (Desktop 4x2, Tablet 2x4, Mobile 2-col) -->
+  {% if selected_course and semesters %}
+  <div class="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-4">
+    {% for sem in semesters %}
+    <a
+      href="{% url 'academics:course_semester_subjects' selected_course.pk sem.semester_number %}"
+      class="c360-card group flex flex-col justify-between rounded-2xl border {% if sem.is_current %}border-[#4F46E5] ring-2 ring-[#4F46E5]/20{% else %}border-slate-200 dark:border-slate-800{% endif %} bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#4F46E5] hover:shadow-md dark:bg-slate-900"
+    >
+      <div>
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ sem.year_label }}</span>
+          {% if sem.status_key == 'current' %}
+            <span class="rounded-full bg-[#4F46E5] px-2.5 py-0.5 text-[10px] font-bold text-white">Currently Studying</span>
+          {% elif sem.status_key == 'completed' %}
+            <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Completed</span>
+          {% elif sem.status_key == 'upcoming' %}
+            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Upcoming</span>
+          {% else %}
+            <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">Curriculum</span>
+          {% endif %}
+        </div>
+
+        <h3 class="mt-2 font-display text-lg font-extrabold text-slate-900 group-hover:text-[#4F46E5] dark:text-white dark:group-hover:text-indigo-400">
+          Semester {{ sem.semester_number }}
+        </h3>
+
+        <div class="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 text-[11px] dark:bg-slate-950/60">
+          <div>
+            <p class="font-bold text-slate-900 dark:text-white">{{ sem.total_subjects }}</p>
+            <p class="text-slate-500">Subjects</p>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900 dark:text-white">{{ sem.total_credits }}</p>
+            <p class="text-slate-500">Credits</p>
+          </div>
+        </div>
+
+        {% if sem.published_gpa != None %}
+        <p class="mt-2.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          Published GPA: {{ sem.published_gpa }}
+        </p>
+        {% endif %}
+      </div>
+
+      <div class="mt-4 flex items-center justify-between text-xs font-semibold text-[#4F46E5] dark:text-indigo-400">
+        <span>Open Subjects</span>
+        <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+    {% include "components/_empty_state.html" with empty_title="No semester curriculum found" empty_desc="Select an active course or ask an administrator to configure courses and semesters." %}
+  {% endif %}
+
+  {% if can_manage %}
+  <!-- Admin Term & Academic Year Management -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-display text-base font-bold">Institutional Academic Terms (Admin)</h3>
+      <div class="flex gap-2 text-xs">
+        <a href="{% url 'academics:year_create' %}?next={% url 'academics:semesters' %}" class="rounded-xl border border-slate-300 px-3 py-1.5 font-semibold dark:border-slate-700">+ Add Academic Year</a>
+        <a href="{% url 'academics:semester_create' %}?next={% url 'academics:semesters' %}" class="rounded-xl bg-[#4F46E5] px-3.5 py-1.5 font-semibold text-white hover:bg-[#4338CA]">+ Add Semester Term</a>
+      </div>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+      {% for t in term_semesters %}
+      <div class="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+        <div>
+          <p class="font-semibold">{{ t.name }} ({{ t.academic_year.label }}) {% if t.is_current %}<span class="ml-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Active</span>{% endif %}</p>
+          <p class="text-slate-500">{{ t.start_date|date:"M d" }} — {{ t.end_date|date:"M d, Y" }}</p>
+        </div>
+        <div class="flex gap-1.5">
+          {% if not t.is_current %}
+          <form method="post" action="{% url 'academics:semester_set_current' t.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="rounded-lg border border-indigo-200 px-2 py-1 font-semibold text-[#4F46E5] dark:border-indigo-500/30 dark:text-indigo-300">Activate</button>
+          </form>
+          {% endif %}
+          <a href="{% url 'academics:semester_edit' t.pk %}?next={% url 'academics:semesters' %}" class="rounded-lg border border-slate-200 px-2 py-1 font-semibold dark:border-slate-700">Edit</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

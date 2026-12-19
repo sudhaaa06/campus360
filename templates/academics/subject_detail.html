@@ -1,0 +1,308 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}{{ subject.code }} — {{ subject.name }} — Campus360{% endblock %}
+{% block page_title %}{{ subject.code }} — {{ subject.name }}{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:course_semester_subjects' subject.course.pk subject.semester_number as sem_subj_url %}
+  {% include "components/_breadcrumbs.html" with parent_label=subject.course.code parent_url=sem_subj_url current_label=subject.code %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Subject Banner -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="rounded-lg bg-slate-100 px-2.5 py-0.5 font-mono font-bold dark:bg-slate-800">{{ subject.code }}</span>
+          <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 font-bold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">{{ subject.get_subject_type_display }}</span>
+          <span class="rounded-lg bg-slate-100 px-2.5 py-0.5 font-semibold dark:bg-slate-800">Semester {{ subject.semester_number }}</span>
+          <span class="rounded-lg bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{{ subject.credits }} Credits</span>
+        </div>
+        <h2 class="mt-2 font-display text-xl font-extrabold text-slate-900 dark:text-white">{{ subject.name }}</h2>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {{ subject.course.name }} • {{ subject.department.name }}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <a href="{% url 'academics:course_semester_subjects' subject.course.pk subject.semester_number %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+          <i data-lucide="arrow-left" class="h-4 w-4"></i> Semester {{ subject.semester_number }} Subjects
+        </a>
+        {% if subject.syllabus_pdf %}
+        <a href="{% url 'academics:subject_syllabus_download' subject.pk %}" class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 font-semibold text-[#4F46E5] hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+          <i data-lucide="file-down" class="h-4 w-4"></i> Syllabus PDF
+        </a>
+        {% endif %}
+        {% if request.user.is_institutional_admin %}
+        <a href="{% url 'academics:subject_edit' subject.pk %}?next={% url 'academics:subject_detail' subject.pk %}" class="rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white hover:bg-[#4338CA]">Edit Subject / Syllabus</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Interactive Tabs -->
+    <div class="mt-5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-4 text-xs dark:border-slate-800">
+      <a href="?tab=overview" class="rounded-xl px-3 py-2 font-semibold {% if active_tab == 'overview' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Overview</a>
+      <a href="?tab=syllabus" class="rounded-xl px-3 py-2 font-semibold {% if active_tab == 'syllabus' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Syllabus (Units 1–5)</a>
+      <a href="?tab=materials" class="rounded-xl px-3 py-2 font-semibold {% if active_tab == 'materials' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Study Materials ({{ materials|length }})</a>
+      <a href="?tab=assignments" class="rounded-xl px-3 py-2 font-semibold {% if active_tab == 'assignments' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Assignments ({{ assignment_rows|length }})</a>
+      <a href="?tab=attendance" class="rounded-xl px-3 py-2 font-semibold {% if active_tab == 'attendance' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Attendance</a>
+      <a href="?tab=marks" class="rounded-xl px-3 py-2 font-semibold {% if active_tab == 'marks' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Internal Marks</a>
+      <a href="?tab=faculty" class="rounded-xl px-3 py-2 font-semibold {% if active_tab == 'faculty' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Faculty Details</a>
+      <a href="?tab=exams" class="rounded-xl px-3 py-2 font-semibold {% if active_tab == 'exams' %}bg-[#4F46E5] text-white{% else %}text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800{% endif %}">Exam Schedule</a>
+    </div>
+  </div>
+
+  {% if active_tab == 'overview' %}
+  <div class="grid gap-6 lg:grid-cols-3">
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 lg:col-span-2 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+      <h3 class="font-display text-base font-bold">Course Summary &amp; Objectives</h3>
+      <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        {{ subject.syllabus_summary|default:"Official institution syllabus summary has not been uploaded for this subject yet." }}
+      </p>
+      {% if syllabus_units %}
+      <div class="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Syllabus Units Snapshot</h4>
+        <div class="grid gap-2 sm:grid-cols-2">
+          {% for u in syllabus_units %}
+          <div class="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
+            <p class="font-bold text-[#4F46E5] dark:text-indigo-400">Unit {{ u.unit }}</p>
+            <p class="mt-1 text-slate-600 dark:text-slate-300">{{ u.topics }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-3 text-xs">
+      <h3 class="font-display text-base font-bold">Academic Snapshot</h3>
+      <div class="flex justify-between border-b border-slate-100 py-2 dark:border-slate-800">
+        <span class="text-slate-500">Programme</span>
+        <span class="font-semibold text-right">{{ subject.course.name }}</span>
+      </div>
+      <div class="flex justify-between border-b border-slate-100 py-2 dark:border-slate-800">
+        <span class="text-slate-500">Semester</span>
+        <span class="font-semibold">Semester {{ subject.semester_number }}</span>
+      </div>
+      <div class="flex justify-between border-b border-slate-100 py-2 dark:border-slate-800">
+        <span class="text-slate-500">Credits</span>
+        <span class="font-semibold">{{ subject.credits }}</span>
+      </div>
+      <div class="flex justify-between border-b border-slate-100 py-2 dark:border-slate-800">
+        <span class="text-slate-500">Materials Published</span>
+        <span class="font-semibold">{{ materials|length }}</span>
+      </div>
+      <div class="flex justify-between py-2">
+        <span class="text-slate-500">Assignments</span>
+        <span class="font-semibold">{{ assignment_rows|length }}</span>
+      </div>
+    </div>
+  </div>
+
+  {% elif active_tab == 'syllabus' %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-display text-base font-bold">Unit-wise Syllabus (Unit 1 – Unit 5)</h3>
+      {% if subject.syllabus_pdf %}
+      <a href="{% url 'academics:subject_syllabus_download' subject.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+        <i data-lucide="file-down" class="h-4 w-4"></i> Download Syllabus PDF
+      </a>
+      {% endif %}
+    </div>
+    {% if subject.syllabus_summary %}
+      <p class="rounded-xl bg-slate-50 p-4 text-xs leading-relaxed text-slate-700 dark:bg-slate-950/70 dark:text-slate-300">{{ subject.syllabus_summary }}</p>
+    {% endif %}
+    {% if syllabus_units %}
+      <div class="space-y-3">
+        {% for u in syllabus_units %}
+        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <p class="text-xs font-bold uppercase tracking-wider text-[#4F46E5] dark:text-indigo-400">Unit {{ u.unit }}{% if u.title and u.title != "Unit "|add:u.unit|stringformat:"s" %} — {{ u.title }}{% endif %}</p>
+          <p class="mt-1.5 text-sm text-slate-700 dark:text-slate-200">{{ u.topics }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% include "components/_empty_state.html" with empty_title="Syllabus units not uploaded yet" empty_desc="Administrators can add Unit 1 to Unit 5 topics and upload an official syllabus PDF for this subject." %}
+    {% endif %}
+  </div>
+
+  {% elif active_tab == 'materials' %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h3 class="mb-4 font-display text-base font-bold">Study Materials</h3>
+    {% if materials %}
+      <div class="space-y-3">
+        {% for mat in materials %}
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4 text-xs dark:border-slate-800">
+          <div>
+            <p class="font-bold text-sm text-slate-900 dark:text-white">{{ mat.title }}</p>
+            <p class="mt-0.5 text-slate-500">{{ mat.get_material_type_display }} • {{ mat.uploaded_by.full_name|default:"Faculty" }} • {{ mat.created_at|date:"M d, Y" }}</p>
+          </div>
+          <a href="{% url 'assignments:material_download' mat.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-3.5 py-2 font-semibold text-white hover:bg-[#4338CA]">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i> Download
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% include "components/_empty_state.html" with empty_title="No study materials available" empty_desc="Authorized study materials published for your section will appear here." %}
+    {% endif %}
+  </div>
+
+  {% elif active_tab == 'assignments' %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h3 class="mb-4 font-display text-base font-bold">Subject Assignments</h3>
+    {% if assignment_rows %}
+      <div class="space-y-3">
+        {% for row in assignment_rows %}
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4 text-xs dark:border-slate-800">
+          <div>
+            <a href="{% url 'assignments:detail' row.assignment.pk %}" class="font-bold text-sm text-[#4F46E5] hover:underline dark:text-indigo-400">{{ row.assignment.title }}</a>
+            <p class="mt-0.5 text-slate-500">Section {{ row.assignment.section.name }} • Due {{ row.assignment.due_at|date:"M d, Y H:i" }} • Max {{ row.assignment.max_marks }} marks</p>
+          </div>
+          <div class="flex items-center gap-2">
+            {% if row.submission %}
+              <span class="rounded-full bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{{ row.submission.get_status_display }}</span>
+            {% endif %}
+            <a href="{% url 'assignments:detail' row.assignment.pk %}" class="rounded-xl border border-slate-300 px-3 py-1.5 font-semibold dark:border-slate-700">Open</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% include "components/_empty_state.html" with empty_title="No assignments posted" empty_desc="Published assignments for this subject in your enrolled scope appear here." %}
+    {% endif %}
+  </div>
+
+  {% elif active_tab == 'attendance' %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+    <h3 class="font-display text-base font-bold">Subject Attendance</h3>
+    {% if attendance_summary.can_view_personal %}
+      <div class="grid gap-3 sm:grid-cols-3 text-xs">
+        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <p class="text-slate-500">Classes Attended</p>
+          <p class="mt-1 font-display text-xl font-bold">{{ attendance_summary.present }} / {{ attendance_summary.total }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <p class="text-slate-500">Attendance Percentage</p>
+          <p class="mt-1 font-display text-xl font-bold">{% if attendance_summary.percentage != None %}{{ attendance_summary.percentage }}%{% else %}N/A{% endif %}</p>
+        </div>
+        <div class="flex items-center justify-end">
+          <a href="{% url 'attendance:student_dashboard' %}" class="rounded-xl bg-[#4F46E5] px-4 py-2.5 font-semibold text-white hover:bg-[#4338CA]">Smart Attendance Calculator</a>
+        </div>
+      </div>
+      {% if attendance_summary.records %}
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-xs">
+          <thead class="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+            <tr><th class="py-2 pr-4">Date</th><th class="py-2 pr-4">Period</th><th class="py-2 pr-4">Status</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for rec in attendance_summary.records %}
+            <tr>
+              <td class="py-2 pr-4">{{ rec.session.date|date:"M d, Y" }}</td>
+              <td class="py-2 pr-4">Period {{ rec.session.period_number }}</td>
+              <td class="py-2 pr-4 font-semibold">{{ rec.get_status_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {% include "components/_empty_state.html" with empty_title="No attendance sessions recorded yet" %}
+      {% endif %}
+    {% else %}
+      <p class="text-xs text-slate-500">Total attendance sessions recorded in your scope for {{ subject.code }}: <strong>{{ attendance_summary.session_count|default:0 }}</strong>.</p>
+    {% endif %}
+  </div>
+
+  {% elif active_tab == 'marks' %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h3 class="mb-4 font-display text-base font-bold">Internal &amp; Examination Marks</h3>
+    {% if student_marks %}
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-xs">
+          <thead class="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+            <tr>
+              <th class="py-2 pr-4">Examination</th>
+              <th class="py-2 pr-4">Type</th>
+              <th class="py-2 pr-4">Score</th>
+              <th class="py-2 pr-4">Grade</th>
+              <th class="py-2 pr-4">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for m in student_marks %}
+            <tr>
+              <td class="py-2.5 pr-4 font-semibold">{{ m.examination.title }}</td>
+              <td class="py-2.5 pr-4">{{ m.examination.get_exam_type_display }}</td>
+              <td class="py-2.5 pr-4">{% if m.is_absent %}Absent{% else %}{{ m.marks_obtained }} / {{ m.examination.max_marks }}{% endif %}</td>
+              <td class="py-2.5 pr-4 font-bold">{{ m.letter_grade|default:"-" }}</td>
+              <td class="py-2.5 pr-4">{% if m.is_pass %}<span class="text-emerald-600 font-semibold">Pass</span>{% else %}<span class="text-red-600 font-semibold">Fail</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include "components/_empty_state.html" with empty_title="No published marks yet" empty_desc="Published examination results for this subject appear here once approved and released." %}
+    {% endif %}
+  </div>
+
+  {% elif active_tab == 'faculty' %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h3 class="mb-4 font-display text-base font-bold">Assigned Faculty Details</h3>
+    {% if faculty_assignments %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% for alloc in faculty_assignments %}
+        <div class="rounded-xl border border-slate-200 p-4 text-xs dark:border-slate-800">
+          <p class="font-display text-sm font-bold text-slate-900 dark:text-white">{{ alloc.faculty.user.full_name }}</p>
+          <p class="mt-0.5 text-slate-500">{{ alloc.faculty.designation|default:"Faculty" }} • {{ alloc.faculty.qualification|default:"" }}</p>
+          <p class="mt-2 text-slate-600 dark:text-slate-300">Section: <strong>{{ alloc.section.name }}</strong> • {{ alloc.semester.name }}</p>
+          <p class="mt-1 text-slate-500">Office: {{ alloc.faculty.office_room|default:"Not listed" }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% include "components/_empty_state.html" with empty_title="No faculty assigned yet" empty_desc="Faculty allocations configured by HOD/Administrators appear here." %}
+    {% endif %}
+  </div>
+
+  {% elif active_tab == 'exams' %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h3 class="mb-4 font-display text-base font-bold">Examination Schedule</h3>
+    {% if exams %}
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-xs">
+          <thead class="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+            <tr>
+              <th class="py-2 pr-4">Title</th>
+              <th class="py-2 pr-4">Type</th>
+              <th class="py-2 pr-4">Date</th>
+              <th class="py-2 pr-4">Time</th>
+              <th class="py-2 pr-4">Venue</th>
+              <th class="py-2 pr-4">Max Marks</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for ex in exams %}
+            <tr>
+              <td class="py-2.5 pr-4 font-semibold">{{ ex.title }}</td>
+              <td class="py-2.5 pr-4">{{ ex.get_exam_type_display }}</td>
+              <td class="py-2.5 pr-4">{{ ex.exam_date|date:"M d, Y" }}</td>
+              <td class="py-2.5 pr-4">{% if ex.start_time %}{{ ex.start_time|time:"H:i" }}{% if ex.end_time %} – {{ ex.end_time|time:"H:i" }}{% endif %}{% else %}TBD{% endif %}</td>
+              <td class="py-2.5 pr-4">{{ ex.venue|default:"TBD" }}</td>
+              <td class="py-2.5 pr-4">{{ ex.max_marks }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include "components/_empty_state.html" with empty_title="No examinations scheduled" empty_desc="Upcoming internal or semester examination schedules appear here." %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

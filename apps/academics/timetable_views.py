@@ -10,11 +10,14 @@ from apps.accounts.permissions import RoleRequiredMixin
 from apps.accounts.scoping import (
     get_faculty_profile,
     get_hod_department,
+    scope_courses_queryset,
+    scope_departments_queryset,
     scope_faculty_queryset,
     scope_sections_queryset,
 )
 from apps.accounts.services import record_admin_audit
-from apps.academics.models import Section, Semester
+from apps.academics.models import AcademicYear, Section, Semester
+from apps.academics.services import get_enrolled_course_context
 from apps.academics.timetable_forms import (
     CampusRoomForm,
     FacultyUnavailabilityForm,
@@ -32,26 +35,100 @@ from apps.academics.timetable_models import (
 from apps.academics.timetable_services import (
     build_timetable_grid,
     build_timetable_pdf_bytes,
+    build_today_timetable_status,
     get_active_timetable_config,
     scope_timetable_entries_queryset,
     validate_and_save_manual_entry,
 )
 from apps.academics.timetable_solver import generate_timetable_with_ortools
 from apps.faculty.models import FacultyProfile
+from apps.students.models import StudentEnrollment
 
 TIMETABLE_ADMIN_ROLES = (User.Role.SUPER_ADMIN, User.Role.COLLEGE_ADMIN, User.Role.HOD)
 
 
 def _resolve_timetable_scope(request):
-    """Resolve active config, view mode (section vs faculty), selected entity, and grid."""
+    """Resolve role-scoped timetable filters, exact student enrolled section, live today status & grid."""
     user = request.user
-    semester = Semester.objects.filter(is_current=True, is_archived=False).first() or Semester.objects.filter(is_archived=False).first()
-    sem_id = request.GET.get("semester", "").strip()
-    if sem_id:
-        semester = Semester.objects.filter(pk=sem_id, is_archived=False).first() or semester
+    can_manage = user.is_institutional_admin or user.role == User.Role.HOD
 
-    sections = list(scope_sections_queryset(user).order_by("name"))
-    faculty_list = list(scope_faculty_queryset(user).select_related("user").order_by("employee_id"))
+    departments = list(scope_departments_queryset(user).order_by("name"))
+    courses_qs = scope_courses_queryset(user).order_by("name")
+    academic_years = list(AcademicYear.objects.filter(is_archived=False).order_by("-is_current", "-start_date"))
+    semesters_qs = Semester.objects.select_related("academic_year").filter(is_archived=False)
+
+    dept_id = request.GET.get("department", "").strip()
+    course_id = request.GET.get("course", "").strip()
+    year_id = request.GET.get("year", "").strip()
+    sem_id = request.GET.get("semester", "").strip()
+
+    # For Students: lock cleanly onto their real active StudentEnrollment (never pick unrelated section!)
+    student_enrollments = []
+    active_student_enrollment = None
+    if user.role == User.Role.STUDENT:
+        student_profile, active_student_enrollment, _, _ = get_enrolled_course_context(user)
+        if student_profile is not None:
+            student_enrollments = list(
+                StudentEnrollment.objects.select_related(
+                    "section",
+                    "section__course",
+                    "section__course__department",
+                    "semester",
+                    "academic_year",
+                )
+                .filter(student=student_profile, status=StudentEnrollment.Status.ENROLLED)
+                .order_by("-semester__is_current", "-academic_year__is_current", "-enrolled_at")
+            )
+            if sem_id:
+                matched = next((e for e in student_enrollments if str(e.semester_id) == sem_id), None)
+                if matched:
+                    active_student_enrollment = matched
+
+    # Resolve academic year & semester
+    selected_year = next((y for y in academic_years if str(y.pk) == year_id), None)
+    if selected_year is None and active_student_enrollment:
+        selected_year = active_student_enrollment.academic_year
+    elif selected_year is None:
+        selected_year = next((y for y in academic_years if y.is_current), academic_years[0] if academic_years else None)
+
+    if selected_year is not None:
+        semesters = list(semesters_qs.filter(academic_year=selected_year).order_by("-is_current", "number"))
+    else:
+        semesters = list(semesters_qs.order_by("-is_current", "-number"))
+
+    semester = next((s for s in semesters if str(s.pk) == sem_id), None)
+    if semester is None and sem_id:
+        semester = semesters_qs.filter(pk=sem_id).first()
+        if semester and selected_year is None:
+            selected_year = semester.academic_year
+    if semester is None and active_student_enrollment:
+        semester = active_student_enrollment.semester
+    if semester is None:
+        semester = (
+            Semester.objects.filter(is_current=True, is_archived=False).first()
+            or (semesters[0] if semesters else Semester.objects.filter(is_archived=False).first())
+        )
+
+    if dept_id:
+        courses_qs = courses_qs.filter(department_id=dept_id)
+    courses = list(courses_qs)
+
+    sections_qs = scope_sections_queryset(user)
+    if semester is not None:
+        sections_qs = sections_qs.filter(semester=semester)
+    if dept_id:
+        sections_qs = sections_qs.filter(course__department_id=dept_id)
+    if course_id:
+        sections_qs = sections_qs.filter(course_id=course_id)
+    sections = list(sections_qs.order_by("course__code", "name"))
+    if not sections and user.role != User.Role.STUDENT:
+        # Broaden only within authorized department/course if semester has no sections yet
+        sections = list(scope_sections_queryset(user).order_by("course__code", "name"))
+
+    faculty_qs = scope_faculty_queryset(user).select_related("user")
+    if dept_id:
+        faculty_qs = faculty_qs.filter(department_id=dept_id)
+    faculty_list = list(faculty_qs.order_by("employee_id"))
 
     mode = request.GET.get("mode", "").strip().lower()
     if not mode:
@@ -81,7 +158,11 @@ def _resolve_timetable_scope(request):
             dept = None
     else:
         sec_id = request.GET.get("section", "").strip()
-        if sec_id and any(str(s.pk) == sec_id for s in sections):
+        if user.role == User.Role.STUDENT and active_student_enrollment is not None:
+            selected_section = active_student_enrollment.section
+            if not semester:
+                semester = active_student_enrollment.semester
+        elif sec_id and any(str(s.pk) == sec_id for s in sections):
             selected_section = next(s for s in sections if str(s.pk) == sec_id)
         elif sections:
             selected_section = sections[0]
@@ -90,26 +171,43 @@ def _resolve_timetable_scope(request):
             dept = selected_section.course.department
         else:
             entries = []
-            dept = None
+            dept = next((d for d in departments if str(d.pk) == dept_id), None)
 
-    config = get_active_timetable_config(semester=semester, department=dept)
-    grid = build_timetable_grid(config, entries) if config else {"period_slots": [], "rows": []}
+    config = get_active_timetable_config(
+        semester=semester,
+        department=dept,
+        published_only=not can_manage,
+    )
+    is_published = bool(config and (config.is_published or can_manage))
+    grid = build_timetable_grid(config, entries) if (config and is_published) else {"period_slots": [], "rows": []}
+    today_status = build_today_timetable_status(config, entries) if (config and is_published and entries) else None
+    has_timetable = bool(config and is_published and entries)
+
     return {
         "semester": semester,
-        "semesters": Semester.objects.filter(is_archived=False).order_by("-is_current", "-number"),
-        "config": config,
+        "semesters": semesters or list(Semester.objects.filter(is_archived=False).order_by("-is_current", "-number")),
+        "academic_years": academic_years,
+        "selected_year": selected_year,
+        "departments": departments,
+        "courses": courses,
+        "selected_department": dept_id,
+        "selected_course": course_id,
+        "config": config if is_published else None,
         "mode": mode,
         "sections": sections,
         "faculty_list": faculty_list,
         "selected_section": selected_section,
         "selected_faculty": selected_faculty,
+        "active_student_enrollment": active_student_enrollment,
         "entries": entries,
         "grid": grid,
+        "today_status": today_status,
+        "has_timetable": has_timetable,
     }
 
 
 class TimetableWeeklyView(View):
-    """Display weekly class or faculty timetable grid with generation/edit shortcuts."""
+    """Display Today's live timetable + weekly class or faculty timetable grid with generation/edit shortcuts."""
 
     template_name = "academics/timetable_weekly.html"
 
@@ -130,7 +228,8 @@ class TimetablePDFExportView(View):
     def get(self, request):
         ctx = _resolve_timetable_scope(request)
         if not ctx["config"]:
-            raise PermissionDenied("No timetable configuration found.")
+            messages.warning(request, "Timetable has not been published for this semester yet.")
+            return redirect("academics:timetable")
 
         if ctx["mode"] == "faculty" and ctx["selected_faculty"]:
             title = f"FACULTY TIMETABLE - {ctx['selected_faculty'].user.full_name}"

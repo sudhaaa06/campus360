@@ -1,0 +1,93 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Import Curriculum CSV — Campus360{% endblock %}
+{% block page_title %}Import Programme Curriculum (CSV){% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:courses' as courses_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Courses" parent_url=courses_url current_label="CSV Import" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="font-display text-base font-bold">Upload Official Institution Curriculum</h2>
+        <p class="mt-0.5 text-xs text-slate-500">Preview and validate programme courses and semester-wise subjects before committing to PostgreSQL.</p>
+      </div>
+      <a href="?template=1" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:border-[#4F46E5] dark:border-slate-700">
+        <i data-lucide="file-down" class="h-4 w-4 text-[#4F46E5]"></i>
+        Download Sample CSV Template
+      </a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="space-y-4 text-xs">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label for="{{ field.id_for_label }}" class="mb-1.5 block font-semibold text-slate-700 dark:text-slate-200">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="mt-1 text-red-600">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+
+      <div class="flex flex-wrap items-center gap-3 pt-2">
+        <button type="submit" name="confirm_import" value="0" class="rounded-xl border border-[#4F46E5] px-4 py-2 font-semibold text-[#4F46E5] hover:bg-indigo-50 dark:hover:bg-indigo-500/10">
+          Validate &amp; Preview CSV
+        </button>
+        {% if ready_to_commit %}
+        <button type="submit" name="confirm_import" value="1" class="rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700">
+          Confirm &amp; Save {{ preview_rows|length }} Row{{ preview_rows|length|pluralize }}
+        </button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  {% if preview_rows %}
+  <div class="c360-card overflow-x-auto rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <h3 class="mb-3 font-display text-sm font-bold">Validation Preview ({{ preview_rows|length }} rows)</h3>
+    <table class="min-w-full text-left text-xs">
+      <thead class="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+        <tr>
+          <th class="py-2 pr-3">Row</th>
+          <th class="py-2 pr-3">Dept</th>
+          <th class="py-2 pr-3">Course</th>
+          <th class="py-2 pr-3">Sem</th>
+          <th class="py-2 pr-3">Code</th>
+          <th class="py-2 pr-3">Subject</th>
+          <th class="py-2 pr-3">Type</th>
+          <th class="py-2 pr-3">Credits</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for r in preview_rows %}
+        <tr>
+          <td class="py-2 pr-3">{{ r.line_no }}</td>
+          <td class="py-2 pr-3 font-mono">{{ r.department_code }}</td>
+          <td class="py-2 pr-3">{{ r.course_code }}</td>
+          <td class="py-2 pr-3">Sem {{ r.semester_number }}</td>
+          <td class="py-2 pr-3 font-mono font-semibold">{{ r.subject_code }}</td>
+          <td class="py-2 pr-3">{{ r.subject_name }}</td>
+          <td class="py-2 pr-3">{{ r.subject_type }}</td>
+          <td class="py-2 pr-3">{{ r.credits }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  form input:not([type="checkbox"]), form textarea {
+    width: 100%; border-radius: 0.75rem; border: 1px solid #CBD5E1; padding: 0.5rem 0.875rem; font-size: 0.8125rem; background: #fff; color: #0F172A;
+  }
+  .dark form input:not([type="checkbox"]), .dark form textarea {
+    border-color: #334155; background: #020617; color: #F8FAFC;
+  }
+</style>
+{% endblock %}

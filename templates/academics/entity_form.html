@@ -11,7 +11,7 @@
 {% block content %}
 <div class="mx-auto max-w-2xl">
   <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-    <form method="post" data-loading-form class="space-y-4">
+    <form method="post" enctype="multipart/form-data" data-loading-form class="space-y-4">
       {% csrf_token %}
       {% for field in form %}
       <div>

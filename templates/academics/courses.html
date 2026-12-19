@@ -1,0 +1,196 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Courses &amp; Programmes — Campus360{% endblock %}
+{% block page_title %}Course Catalogue{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:overview' as acad_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Academics" parent_url=acad_url current_label="Courses" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Filters, View Toggle & Admin Actions -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <form method="get" class="flex flex-wrap items-center gap-2 text-xs">
+        <input type="hidden" name="view" value="{{ view_mode }}">
+        <div class="relative">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"></i>
+          <input
+            type="search"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search programme name or code..."
+            class="w-60 rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 focus:border-[#4F46E5] focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+          >
+        </div>
+        <select name="department" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Departments</option>
+          {% for dept in departments %}
+            <option value="{{ dept.pk }}" {% if selected_department == dept.pk|stringformat:"s" %}selected{% endif %}>{{ dept.code }} — {{ dept.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="level" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Levels (UG &amp; PG)</option>
+          <option value="UG" {% if selected_level == 'UG' %}selected{% endif %}>Undergraduate (UG)</option>
+          <option value="PG" {% if selected_level == 'PG' %}selected{% endif %}>Postgraduate (PG)</option>
+          <option value="PHD" {% if selected_level == 'PHD' %}selected{% endif %}>Doctoral (Ph.D.)</option>
+        </select>
+        <select name="category" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Categories</option>
+          <option value="ENGINEERING" {% if selected_category == 'ENGINEERING' %}selected{% endif %}>Engineering &amp; Technology</option>
+          <option value="ARTS_SCIENCE" {% if selected_category == 'ARTS_SCIENCE' %}selected{% endif %}>Arts &amp; Science</option>
+          <option value="POSTGRADUATE" {% if selected_category == 'POSTGRADUATE' %}selected{% endif %}>Postgraduate Programmes</option>
+        </select>
+        <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white hover:bg-[#4338CA]">Apply</button>
+        {% if search_query or selected_department or selected_level or selected_category %}
+          <a href="{% url 'academics:courses' %}" class="rounded-xl border border-slate-300 px-3 py-2 font-semibold dark:border-slate-700">Reset</a>
+        {% endif %}
+      </form>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="inline-flex rounded-xl border border-slate-200 p-0.5 dark:border-slate-700">
+          <a href="?q={{ search_query }}&department={{ selected_department }}&level={{ selected_level }}&category={{ selected_category }}&view=grid" class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold {% if view_mode == 'grid' %}bg-[#4F46E5] text-white{% else %}text-slate-600 dark:text-slate-300{% endif %}">
+            <i data-lucide="layout-grid" class="h-3.5 w-3.5"></i> Grid
+          </a>
+          <a href="?q={{ search_query }}&department={{ selected_department }}&level={{ selected_level }}&category={{ selected_category }}&view=list" class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold {% if view_mode == 'list' %}bg-[#4F46E5] text-white{% else %}text-slate-600 dark:text-slate-300{% endif %}">
+            <i data-lucide="list" class="h-3.5 w-3.5"></i> List
+          </a>
+        </div>
+
+        {% if can_manage %}
+        <a href="{% url 'academics:curriculum_csv_import' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 font-semibold hover:border-[#4F46E5] dark:border-slate-700 dark:bg-slate-900">
+          <i data-lucide="upload" class="h-3.5 w-3.5 text-[#4F46E5]"></i>
+          Import CSV
+        </a>
+        {% endif %}
+        {% if request.user.is_institutional_admin %}
+        <a href="{% url 'academics:course_create' %}?next={% url 'academics:courses' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-3.5 py-2 font-semibold text-white hover:bg-[#4338CA]">
+          <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+          Add Course
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% for section in category_sections %}
+  <section class="space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="font-display text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+        {{ section.label }}
+      </h2>
+      <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        {{ section.items|length }} programme{{ section.items|length|pluralize }}
+      </span>
+    </div>
+
+    {% if view_mode == 'list' %}
+    <div class="c360-card overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <table class="min-w-full text-left text-xs">
+        <thead class="border-b border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+          <tr>
+            <th class="px-4 py-3 font-bold">Programme</th>
+            <th class="px-4 py-3 font-bold">Code</th>
+            <th class="px-4 py-3 font-bold">Department</th>
+            <th class="px-4 py-3 font-bold">Level</th>
+            <th class="px-4 py-3 font-bold">Duration</th>
+            <th class="px-4 py-3 font-bold">Semesters</th>
+            <th class="px-4 py-3 font-bold">Subjects</th>
+            <th class="px-4 py-3 text-right font-bold">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for item in section.items %}
+          <tr class="transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <td class="px-4 py-3 font-semibold">
+              <a href="{% url 'academics:course_detail' item.course.pk %}" class="text-[#4F46E5] hover:underline dark:text-indigo-400">
+                {{ item.course.name }}
+              </a>
+              {% if item.is_my_course %}
+                <span class="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">My Course</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-3 font-mono text-[11px]">{{ item.course.code }}</td>
+            <td class="px-4 py-3">{{ item.course.department.name }}</td>
+            <td class="px-4 py-3">{{ item.course.get_degree_level_display }}</td>
+            <td class="px-4 py-3">{{ item.course.duration_years }} Yr{{ item.course.duration_years|pluralize }}</td>
+            <td class="px-4 py-3">{{ item.course.total_semesters }}</td>
+            <td class="px-4 py-3">{{ item.course.subject_count }}</td>
+            <td class="px-4 py-3 text-right">
+              <a href="{% url 'academics:course_detail' item.course.pk %}" class="rounded-lg bg-[#4F46E5] px-3 py-1.5 font-semibold text-white hover:bg-[#4338CA]">View Course</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% for item in section.items %}
+      <div class="c360-card group relative flex flex-col justify-between rounded-2xl border {% if item.is_my_course %}border-[#4F46E5] ring-2 ring-[#4F46E5]/15{% else %}border-slate-200 dark:border-slate-800{% endif %} bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#4F46E5] hover:shadow-md dark:bg-slate-900">
+        <a href="{% url 'academics:course_detail' item.course.pk %}" class="block flex-1 focus:outline-none">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">
+              <i data-lucide="{{ item.icon_name }}" class="h-5 w-5"></i>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-1.5">
+              {% if item.is_my_course %}
+                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">My Course</span>
+              {% endif %}
+              <span class="rounded-lg bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                {{ item.course.get_degree_level_display }}
+              </span>
+            </div>
+          </div>
+
+          <h3 class="mt-3.5 font-display text-base font-bold text-slate-900 group-hover:text-[#4F46E5] dark:text-white dark:group-hover:text-indigo-400">
+            {{ item.course.name }}
+          </h3>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <span class="font-mono font-semibold text-slate-700 dark:text-slate-300">{{ item.course.code }}</span> • {{ item.course.department.name }}
+          </p>
+
+          <div class="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center text-[11px] dark:bg-slate-950/60">
+            <div>
+              <p class="font-bold text-slate-900 dark:text-white">{{ item.course.duration_years }} Yr{{ item.course.duration_years|pluralize }}</p>
+              <p class="text-slate-500">Duration</p>
+            </div>
+            <div>
+              <p class="font-bold text-slate-900 dark:text-white">{{ item.course.total_semesters }}</p>
+              <p class="text-slate-500">Semesters</p>
+            </div>
+            <div>
+              <p class="font-bold text-slate-900 dark:text-white">{{ item.course.subject_count }}</p>
+              <p class="text-slate-500">Subjects</p>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between text-xs font-semibold text-[#4F46E5] dark:text-indigo-400">
+            <span>View Course</span>
+            <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
+          </div>
+        </a>
+
+        {% if request.user.is_institutional_admin %}
+        <div class="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3 text-[11px] dark:border-slate-800">
+          <a href="{% url 'academics:course_edit' item.course.pk %}?next={% url 'academics:courses' %}" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Edit</a>
+          <form method="post" action="{% url 'academics:course_archive' item.course.pk %}" data-confirm="Toggle archive status for {{ item.course.name }}?">
+            {% csrf_token %}
+            <button type="submit" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">
+              {% if item.course.is_archived %}Restore{% else %}Archive{% endif %}
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% empty %}
+    {% include "components/_empty_state.html" with empty_title="No active courses found" empty_desc="Administrators can add degree programmes or import a curriculum CSV." %}
+  {% endfor %}
+</div>
+{% endblock %}

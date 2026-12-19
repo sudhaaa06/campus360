@@ -1,8 +1,10 @@
 """Web views for Academic Management, Enrollments, Allocations, and Calendar/Holidays."""
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
@@ -12,6 +14,7 @@ from apps.academics.forms import (
     AcademicEventForm,
     AcademicYearForm,
     CourseForm,
+    CurriculumCSVImportForm,
     DepartmentForm,
     FacultyAllocationForm,
     SectionForm,
@@ -27,6 +30,21 @@ from apps.academics.models import (
     Section,
     Semester,
     Subject,
+)
+from apps.academics.services import (
+    CATEGORY_ARTS_SCIENCE,
+    CATEGORY_ENGINEERING,
+    CATEGORY_POSTGRADUATE,
+    COURSE_CATEGORY_LABELS,
+    CURRICULUM_CSV_COLUMNS,
+    build_course_semester_cards,
+    build_subject_detail_context,
+    classify_course_category,
+    get_catalogue_courses_queryset,
+    get_catalogue_subjects_queryset,
+    get_enrolled_course_context,
+    parse_and_import_curriculum_csv,
+    pick_course_icon,
 )
 from apps.accounts.models import AdminAuditLog, User
 from apps.accounts.permissions import InstitutionalAdminRequiredMixin, RoleRequiredMixin
@@ -135,7 +153,13 @@ class BaseAcademicEntityFormView(InstitutionalAdminRequiredMixin, View):
 
     def get(self, request, pk=None):
         instance = self.get_instance(pk)
-        form = self.form_cls(instance=instance)
+        initial = {}
+        if instance is None:
+            for key in ("course", "department", "semester_number", "academic_year", "semester"):
+                val = request.GET.get(key)
+                if val:
+                    initial[key] = val
+        form = self.form_cls(instance=instance, initial=initial or None)
         return render(
             request,
             self.template_name,
@@ -143,14 +167,14 @@ class BaseAcademicEntityFormView(InstitutionalAdminRequiredMixin, View):
                 "form": form,
                 "entity_label": self.entity_label,
                 "is_edit": bool(instance),
-                "cancel_url": reverse(self.redirect_url_name),
+                "cancel_url": request.GET.get("next") or reverse(self.redirect_url_name),
             },
         )
 
     @transaction.atomic
     def post(self, request, pk=None):
         instance = self.get_instance(pk)
-        form = self.form_cls(request.POST, instance=instance)
+        form = self.form_cls(request.POST, request.FILES, instance=instance)
         if not form.is_valid():
             messages.error(request, f"Please correct the highlighted {self.entity_label.lower()} fields.")
             return render(
@@ -449,3 +473,397 @@ class AcademicCalendarView(View):
         )
         messages.success(request, f"Calendar entry '{event.title}' added.")
         return redirect("academics:calendar")
+
+
+class DepartmentListView(TemplateView):
+    """Dedicated Departments directory with HOD info, counts, search, and admin management."""
+
+    template_name = "academics/departments.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        user = self.request.user
+        show_archived = self.request.GET.get("archived") == "1" and user.is_institutional_admin
+        q = self.request.GET.get("q", "").strip()
+        qs = scope_departments_queryset(user, include_archived=show_archived).annotate(
+            course_count=Count("courses", filter=Q(courses__is_archived=False), distinct=True),
+            subject_count=Count("subjects", filter=Q(subjects__is_archived=False), distinct=True),
+            student_count=Count("students", filter=Q(students__is_archived=False), distinct=True),
+        )
+        if q:
+            qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q) | Q(short_name__icontains=q))
+        ctx.update(
+            {
+                "departments": qs,
+                "search_query": q,
+                "show_archived": show_archived,
+            }
+        )
+        return ctx
+
+
+class CourseListView(TemplateView):
+    """Interactive Course Catalogue grouped by Engineering & Technology, Arts & Science, and Postgraduate."""
+
+    template_name = "academics/courses.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        user = self.request.user
+        q = self.request.GET.get("q", "").strip()
+        dept_id = self.request.GET.get("department", "").strip()
+        level = self.request.GET.get("level", "").strip().upper()
+        category = self.request.GET.get("category", "").strip().upper()
+        view_mode = self.request.GET.get("view", "grid").strip().lower()
+        if view_mode not in {"grid", "list"}:
+            view_mode = "grid"
+        show_archived = self.request.GET.get("archived") == "1" and user.is_institutional_admin
+
+        qs = get_catalogue_courses_queryset(user, include_archived=show_archived)
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(code__icontains=q) | Q(department__name__icontains=q))
+        if dept_id:
+            qs = qs.filter(department_id=dept_id)
+        if level in {Course.DegreeLevel.UG, Course.DegreeLevel.PG, Course.DegreeLevel.PHD}:
+            qs = qs.filter(degree_level=level)
+
+        _, _, enrolled_course, current_sem_num = get_enrolled_course_context(user)
+        cards = []
+        grouped: dict[str, list[dict]] = {
+            CATEGORY_ENGINEERING: [],
+            CATEGORY_ARTS_SCIENCE: [],
+            CATEGORY_POSTGRADUATE: [],
+        }
+        for course in qs:
+            cat = classify_course_category(course)
+            if category and category != cat:
+                continue
+            item = {
+                "course": course,
+                "category_key": cat,
+                "category_label": COURSE_CATEGORY_LABELS.get(cat, "Programmes"),
+                "icon_name": pick_course_icon(course),
+                "is_my_course": bool(enrolled_course and enrolled_course.pk == course.pk),
+                "current_semester_number": current_sem_num if (enrolled_course and enrolled_course.pk == course.pk) else None,
+            }
+            cards.append(item)
+            grouped.setdefault(cat, []).append(item)
+
+        category_sections = [
+            {"key": key, "label": COURSE_CATEGORY_LABELS[key], "items": grouped[key]}
+            for key in (CATEGORY_ENGINEERING, CATEGORY_ARTS_SCIENCE, CATEGORY_POSTGRADUATE)
+            if grouped[key]
+        ]
+
+        ctx.update(
+            {
+                "course_cards": cards,
+                "category_sections": category_sections,
+                "departments": Department.objects.filter(is_archived=False, is_active=True).order_by("name"),
+                "enrolled_course": enrolled_course,
+                "search_query": q,
+                "selected_department": dept_id,
+                "selected_level": level,
+                "selected_category": category,
+                "view_mode": view_mode,
+                "show_archived": show_archived,
+                "can_manage": user.is_institutional_admin or user.role == User.Role.HOD,
+            }
+        )
+        return ctx
+
+
+class CourseDetailView(DetailView):
+    """Interactive Semester Selection screen for a specific Course (1..course.total_semesters)."""
+
+    model = Course
+    template_name = "academics/course_detail.html"
+    context_object_name = "course"
+
+    def get_object(self, queryset=None):
+        qs = Course.objects.select_related("department")
+        if not self.request.user.is_institutional_admin:
+            qs = qs.filter(is_archived=False, is_active=True)
+        return get_object_or_404(qs, pk=self.kwargs["pk"])
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        course = self.object
+        student_profile, _, enrolled_course, current_sem_num = get_enrolled_course_context(self.request.user)
+        semesters, year_groups = build_course_semester_cards(
+            course,
+            student_profile=student_profile,
+            current_semester_number=current_sem_num,
+        )
+        ctx.update(
+            {
+                "icon_name": pick_course_icon(course),
+                "category_label": COURSE_CATEGORY_LABELS.get(classify_course_category(course), "Programme"),
+                "semesters": semesters,
+                "year_groups": year_groups,
+                "is_my_course": bool(enrolled_course and enrolled_course.pk == course.pk),
+                "current_semester_number": current_sem_num if (enrolled_course and enrolled_course.pk == course.pk) else None,
+                "can_manage": self.request.user.is_institutional_admin or self.request.user.role == User.Role.HOD,
+            }
+        )
+        return ctx
+
+
+class CourseSemesterSubjectsView(TemplateView):
+    """Subjects belonging strictly to a selected Course and Semester number."""
+
+    template_name = "academics/course_semester_subjects.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        course_qs = Course.objects.select_related("department")
+        if not self.request.user.is_institutional_admin:
+            course_qs = course_qs.filter(is_archived=False, is_active=True)
+        course = get_object_or_404(course_qs, pk=self.kwargs["pk"])
+
+        total_sems = max(1, int(course.total_semesters or 8))
+        sem_num = int(self.kwargs["semester_number"])
+        if sem_num < 1 or sem_num > total_sems:
+            raise Http404("Requested semester does not exist for this programme.")
+
+        q = self.request.GET.get("q", "").strip()
+        subj_type = self.request.GET.get("type", "").strip().upper()
+        subjects_qs = get_catalogue_subjects_queryset(course=course, semester_number=sem_num)
+        if q:
+            subjects_qs = subjects_qs.filter(Q(code__icontains=q) | Q(name__icontains=q))
+        if subj_type:
+            subjects_qs = subjects_qs.filter(subject_type=subj_type)
+        subjects = list(subjects_qs)
+
+        # Attach real assigned faculty names (never fabricated) for active allocations
+        _, active_enrollment, enrolled_course, current_sem_num = get_enrolled_course_context(self.request.user)
+        alloc_qs = FacultySubjectAssignment.objects.filter(
+            subject__in=subjects,
+            is_active=True,
+        ).select_related("faculty__user", "section")
+        if self.request.user.role == User.Role.STUDENT and active_enrollment:
+            sec_allocs = list(alloc_qs.filter(section=active_enrollment.section))
+            fallback_allocs = list(alloc_qs.filter(section__course=course))
+        else:
+            sec_allocs = list(alloc_qs)
+            fallback_allocs = sec_allocs
+
+        faculty_map: dict[str, list[str]] = {}
+        for alloc in sec_allocs or fallback_allocs:
+            names = faculty_map.setdefault(str(alloc.subject_id), [])
+            fn = alloc.faculty.user.full_name
+            if fn not in names:
+                names.append(fn)
+
+        subject_rows = [
+            {"subject": s, "faculty_names": faculty_map.get(str(s.pk), [])}
+            for s in subjects
+        ]
+        total_credits = sum((s.credits for s in subjects), 0)
+
+        ctx.update(
+            {
+                "course": course,
+                "semester_number": sem_num,
+                "semester_range": list(range(1, total_sems + 1)),
+                "subject_rows": subject_rows,
+                "total_credits": total_credits,
+                "subject_types": Subject.SubjectType.choices,
+                "search_query": q,
+                "selected_type": subj_type,
+                "is_current_enrolled_semester": bool(
+                    enrolled_course and enrolled_course.pk == course.pk and current_sem_num == sem_num
+                ),
+                "can_manage": self.request.user.is_institutional_admin or self.request.user.role == User.Role.HOD,
+            }
+        )
+        return ctx
+
+
+class SubjectListView(TemplateView):
+    """Searchable & filterable institutional Subjects catalog across courses, semesters, and categories."""
+
+    template_name = "academics/subjects.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        user = self.request.user
+        q = self.request.GET.get("q", "").strip()
+        course_id = self.request.GET.get("course", "").strip()
+        sem_num_raw = self.request.GET.get("semester", "").strip()
+        subj_type = self.request.GET.get("type", "").strip().upper()
+        show_archived = self.request.GET.get("archived") == "1" and user.is_institutional_admin
+
+        qs = get_catalogue_subjects_queryset(include_archived=show_archived)
+        if not course_id:
+            _, _, enrolled_course, _ = get_enrolled_course_context(user)
+        else:
+            enrolled_course = None
+
+        if course_id:
+            qs = qs.filter(course_id=course_id)
+        if sem_num_raw.isdigit():
+            qs = qs.filter(semester_number=int(sem_num_raw))
+        if subj_type:
+            qs = qs.filter(subject_type=subj_type)
+        if q:
+            qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q) | Q(course__name__icontains=q))
+
+        paginator = Paginator(qs, 24)
+        page_obj = paginator.get_page(self.request.GET.get("page"))
+
+        ctx.update(
+            {
+                "page_obj": page_obj,
+                "subjects": page_obj.object_list,
+                "courses": get_catalogue_courses_queryset(user),
+                "enrolled_course": enrolled_course,
+                "subject_types": Subject.SubjectType.choices,
+                "semester_choices": list(range(1, 9)),
+                "search_query": q,
+                "selected_course": course_id,
+                "selected_semester": sem_num_raw,
+                "selected_type": subj_type,
+                "show_archived": show_archived,
+                "can_manage": user.is_institutional_admin or user.role == User.Role.HOD,
+            }
+        )
+        return ctx
+
+
+class SubjectDetailView(DetailView):
+    """Tabbed Subject Details integrating Syllabus (Unit 1-5), Materials, Assignments, Attendance, Marks, Faculty & Exams."""
+
+    model = Subject
+    template_name = "academics/subject_detail.html"
+    context_object_name = "subject"
+
+    def get_object(self, queryset=None):
+        qs = Subject.objects.select_related("department", "course")
+        if not self.request.user.is_institutional_admin:
+            qs = qs.filter(is_archived=False, is_active=True)
+        return get_object_or_404(qs, pk=self.kwargs["pk"])
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        active_tab = self.request.GET.get("tab", "overview").strip().lower()
+        valid_tabs = {"overview", "syllabus", "materials", "assignments", "attendance", "marks", "faculty", "exams"}
+        if active_tab not in valid_tabs:
+            active_tab = "overview"
+        ctx.update(build_subject_detail_context(self.object, self.request.user))
+        ctx["active_tab"] = active_tab
+        ctx["can_manage"] = self.request.user.is_institutional_admin or self.request.user.role == User.Role.HOD
+        return ctx
+
+
+class SubjectSyllabusDownloadView(View):
+    """Serve uploaded subject syllabus PDF safely to authenticated Campus360 users."""
+
+    def get(self, request, pk):
+        qs = Subject.objects.all()
+        if not request.user.is_institutional_admin:
+            qs = qs.filter(is_archived=False, is_active=True)
+        subject = get_object_or_404(qs, pk=pk)
+        if not subject.syllabus_pdf:
+            raise Http404("No syllabus PDF uploaded for this subject.")
+        return FileResponse(
+            subject.syllabus_pdf.open("rb"),
+            as_attachment=True,
+            filename=f"{subject.code}_syllabus.pdf",
+        )
+
+
+class SemesterListView(TemplateView):
+    """Smart Semester page: auto-detects student's enrolled course with Completed / Currently Studying / Upcoming badges."""
+
+    template_name = "academics/semesters.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        user = self.request.user
+        student_profile, active_enrollment, enrolled_course, current_sem_num = get_enrolled_course_context(user)
+        courses = list(get_catalogue_courses_queryset(user))
+        course_id = self.request.GET.get("course", "").strip()
+
+        selected_course = enrolled_course
+        if course_id:
+            selected_course = next((c for c in courses if str(c.pk) == course_id), selected_course)
+        if selected_course is None and courses:
+            selected_course = courses[0]
+
+        semesters, year_groups = ([], [])
+        if selected_course is not None:
+            semesters, year_groups = build_course_semester_cards(
+                selected_course,
+                student_profile=student_profile,
+                current_semester_number=current_sem_num,
+            )
+
+        ctx.update(
+            {
+                "selected_course": selected_course,
+                "enrolled_course": enrolled_course,
+                "active_enrollment": active_enrollment,
+                "current_semester_number": current_sem_num,
+                "courses": courses,
+                "semesters": semesters,
+                "year_groups": year_groups,
+                "academic_years": AcademicYear.objects.filter(is_archived=False),
+                "term_semesters": Semester.objects.select_related("academic_year").filter(is_archived=False),
+                "can_manage": user.is_institutional_admin,
+            }
+        )
+        return ctx
+
+
+class CurriculumCSVImportView(RoleRequiredMixin, View):
+    """Admin / HOD CSV curriculum importer with row validation & preview."""
+
+    allowed_roles = (User.Role.SUPER_ADMIN, User.Role.COLLEGE_ADMIN, User.Role.HOD)
+    template_name = "academics/curriculum_import.html"
+
+    def get(self, request):
+        if request.GET.get("template") == "1":
+            header = ",".join(CURRICULUM_CSV_COLUMNS)
+            sample = (
+                "IT,Information Technology,BTECH-IT,B.Tech Information Technology,UG,4,8,"
+                "IT501,Artificial Intelligence,5,4.0,CORE,Search agents logic and ML fundamentals."
+            )
+            resp = HttpResponse(f"{header}\n{sample}\n", content_type="text/csv")
+            resp["Content-Disposition"] = 'attachment; filename="campus360_curriculum_template.csv"'
+            return resp
+        return render(request, self.template_name, {"form": CurriculumCSVImportForm()})
+
+    def post(self, request):
+        form = CurriculumCSVImportForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(request, self.template_name, {"form": form}, status=400)
+        csv_text = form.cleaned_data["resolved_csv_text"]
+        commit = request.POST.get("confirm_import") == "1"
+        result = parse_and_import_curriculum_csv(csv_text, actor=request.user, commit=commit, request=request)
+        if result["errors"]:
+            for err in result["errors"][:10]:
+                messages.error(request, err)
+            return render(
+                request,
+                self.template_name,
+                {"form": form, "preview_rows": result["preview_rows"], "import_errors": result["errors"]},
+                status=400,
+            )
+        if commit:
+            st = result["stats"]
+            messages.success(
+                request,
+                f"Curriculum imported: {st['subjects_created']} created, {st['subjects_updated']} updated across {st['courses_touched']} courses.",
+            )
+            return redirect("academics:courses")
+        return render(
+            request,
+            self.template_name,
+            {
+                "form": CurriculumCSVImportForm(initial={"csv_text": csv_text}),
+                "preview_rows": result["preview_rows"],
+                "stats": result["stats"],
+                "ready_to_commit": True,
+            },
+        )

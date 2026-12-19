@@ -25,7 +25,21 @@ app_name = "academics"
 
 urlpatterns = [
     path("", views.AcademicsOverviewView.as_view(), name="overview"),
-    # Departments
+    # Dedicated Navigation Pages
+    path("departments/", views.DepartmentListView.as_view(), name="departments"),
+    path("courses/", views.CourseListView.as_view(), name="courses"),
+    path("courses/import/", views.CurriculumCSVImportView.as_view(), name="curriculum_csv_import"),
+    path("courses/<uuid:pk>/", views.CourseDetailView.as_view(), name="course_detail"),
+    path(
+        "courses/<uuid:pk>/semesters/<int:semester_number>/",
+        views.CourseSemesterSubjectsView.as_view(),
+        name="course_semester_subjects",
+    ),
+    path("subjects/", views.SubjectListView.as_view(), name="subjects"),
+    path("subjects/<uuid:pk>/", views.SubjectDetailView.as_view(), name="subject_detail"),
+    path("subjects/<uuid:pk>/syllabus/", views.SubjectSyllabusDownloadView.as_view(), name="subject_syllabus_download"),
+    path("semesters/", views.SemesterListView.as_view(), name="semesters"),
+    # Departments CRUD
     path(
         "departments/create/",
         views.BaseAcademicEntityFormView.as_view(model_cls=Department, form_cls=DepartmentForm, entity_label="Department"),

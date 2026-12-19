@@ -1,0 +1,97 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Departments — Campus360{% endblock %}
+{% block page_title %}Academic Departments{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:overview' as acad_url %}
+  {% include "components/_breadcrumbs.html" with parent_label="Academics" parent_url=acad_url current_label="Departments" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <form method="get" class="flex flex-wrap items-center gap-2">
+      <div class="relative">
+        <i data-lucide="search" class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"></i>
+        <input
+          type="search"
+          name="q"
+          value="{{ search_query }}"
+          placeholder="Search department code or name..."
+          class="w-64 rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs focus:border-[#4F46E5] focus:outline-none dark:border-slate-700 dark:bg-slate-900"
+        >
+      </div>
+      <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">Filter</button>
+      {% if search_query %}
+        <a href="{% url 'academics:departments' %}" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold dark:border-slate-700">Reset</a>
+      {% endif %}
+    </form>
+
+    {% if request.user.is_institutional_admin %}
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="?{% if show_archived %}{% else %}archived=1{% endif %}" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">
+        {% if show_archived %}Hide Archived{% else %}Show Archived{% endif %}
+      </a>
+      <a href="{% url 'academics:department_create' %}?next={% url 'academics:departments' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]">
+        <i data-lucide="plus" class="h-4 w-4"></i>
+        Add Department
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {% for dept in departments %}
+    <div class="c360-card group relative flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#4F46E5] hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+      <a href="{% url 'academics:department_detail' dept.pk %}" class="block focus:outline-none">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">
+            <i data-lucide="building-2" class="h-5 w-5"></i>
+          </div>
+          <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            {{ dept.code }}
+          </span>
+        </div>
+        <h2 class="mt-4 font-display text-base font-bold text-slate-900 group-hover:text-[#4F46E5] dark:text-white dark:group-hover:text-indigo-400">
+          {{ dept.name }}
+        </h2>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          HOD: {{ dept.hod.full_name|default:"Unassigned" }}
+        </p>
+        <div class="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center text-xs dark:border-slate-800">
+          <div>
+            <p class="font-bold text-slate-900 dark:text-white">{{ dept.course_count }}</p>
+            <p class="text-[11px] text-slate-500">Courses</p>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900 dark:text-white">{{ dept.subject_count }}</p>
+            <p class="text-[11px] text-slate-500">Subjects</p>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900 dark:text-white">{{ dept.student_count }}</p>
+            <p class="text-[11px] text-slate-500">Students</p>
+          </div>
+        </div>
+      </a>
+
+      {% if request.user.is_institutional_admin %}
+      <div class="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+        <a href="{% url 'academics:department_edit' dept.pk %}?next={% url 'academics:departments' %}" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Edit</a>
+        <form method="post" action="{% url 'academics:department_archive' dept.pk %}" data-confirm="Toggle archive status for {{ dept.code }}?">
+          {% csrf_token %}
+          <button type="submit" class="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+            {% if dept.is_archived %}Restore{% else %}Archive{% endif %}
+          </button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% empty %}
+      <div class="sm:col-span-2 lg:col-span-3">
+        {% include "components/_empty_state.html" with empty_title="No departments configured" empty_desc="Departments added by institutional administrators appear here." %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

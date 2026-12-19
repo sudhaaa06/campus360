@@ -41,12 +41,12 @@
     {% endif %}
   </div>
 
-  <!-- Summary Cards -->
+  <!-- Summary Cards (Clickable shortcuts to dedicated Academics pages) -->
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Departments</p><p class="mt-1 font-display text-2xl font-bold">{{ departments.count }}</p></div>
-    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Courses</p><p class="mt-1 font-display text-2xl font-bold">{{ courses.count }}</p></div>
-    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Subjects</p><p class="mt-1 font-display text-2xl font-bold">{{ subjects.count }}</p></div>
-    <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Sections</p><p class="mt-1 font-display text-2xl font-bold">{{ sections.count }}</p></div>
+    <a href="{% url 'academics:departments' %}" class="c360-card block rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#4F46E5] dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Departments</p><p class="mt-1 font-display text-2xl font-bold">{{ departments.count }}</p></a>
+    <a href="{% url 'academics:courses' %}" class="c360-card block rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#4F46E5] dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Courses</p><p class="mt-1 font-display text-2xl font-bold">{{ courses.count }}</p></a>
+    <a href="{% url 'academics:subjects' %}" class="c360-card block rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#4F46E5] dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Subjects</p><p class="mt-1 font-display text-2xl font-bold">{{ subjects.count }}</p></a>
+    <a href="{% url 'academics:semesters' %}" class="c360-card block rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#4F46E5] dark:border-slate-800 dark:bg-slate-900"><p class="text-xs font-medium text-slate-500">Semesters &amp; Sections</p><p class="mt-1 font-display text-2xl font-bold">{{ sections.count }}</p></a>
   </div>
 
   <!-- Academic Years & Semesters -->
@@ -80,6 +80,8 @@
     </div>
 
     <div id="semester" class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="font-display text-base font-bold">Semesters</h2>
         {% if request.user.is_institutional_admin %}<a href="{% url 'academics:semester_create' %}" class="text-xs font-semibold text-[#4F46E5] hover:underline">+ Add Semester</a>{% endif %}
       </div>
       <div class="space-y-2.5">

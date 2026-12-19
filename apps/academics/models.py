@@ -166,9 +166,11 @@ class Subject(models.Model):
 
     class SubjectType(models.TextChoices):
         CORE = "CORE", "Core"
+        THEORY = "THEORY", "Theory"
         ELECTIVE = "ELECTIVE", "Elective"
         LAB = "LAB", "Laboratory"
         PROJECT = "PROJECT", "Project"
+        INTERNSHIP = "INTERNSHIP", "Internship"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     department = models.ForeignKey(
@@ -186,6 +188,9 @@ class Subject(models.Model):
     semester_number = models.PositiveSmallIntegerField()
     credits = models.DecimalField(max_digits=4, decimal_places=1, default=4.0)
     subject_type = models.CharField(max_length=20, choices=SubjectType.choices, default=SubjectType.CORE)
+    syllabus_summary = models.TextField(blank=True)
+    syllabus_units = models.JSONField(default=list, blank=True)
+    syllabus_pdf = models.FileField(upload_to="academics/syllabi/", null=True, blank=True)
     is_active = models.BooleanField(default=True, db_index=True)
     is_archived = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)

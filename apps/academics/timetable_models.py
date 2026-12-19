@@ -95,6 +95,7 @@ class TimetableConfiguration(models.Model):
         default=default_break_periods,
         help_text="1-indexed period numbers reserved for breaks/lunch (e.g., [4]).",
     )
+    is_published = models.BooleanField(default=True, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -131,14 +132,21 @@ class TimetableConfiguration(models.Model):
         slots = []
         for p in range(1, self.periods_per_day + 1):
             is_brk = p in breaks
+            is_lunch = is_brk and cursor.hour >= 12
             dur = self.break_duration_minutes if is_brk else self.period_duration_minutes
             end_dt = cursor + timedelta(minutes=dur)
+            break_title = f"Lunch Break (P{p})" if is_lunch else f"Break (P{p})"
             slots.append(
                 {
                     "period_number": p,
                     "is_break": is_brk,
-                    "label": f"Break (P{p})" if is_brk else f"Period {p}",
+                    "is_lunch": is_lunch,
+                    "label": break_title if is_brk else f"Period {p}",
                     "time_range": f"{cursor:%H:%M}–{end_dt:%H:%M}",
+                    "start_time": cursor.time(),
+                    "end_time": end_dt.time(),
+                    "start_str": cursor.strftime("%I:%M %p").lstrip("0"),
+                    "end_str": end_dt.strftime("%I:%M %p").lstrip("0"),
                 }
             )
             cursor = end_dt

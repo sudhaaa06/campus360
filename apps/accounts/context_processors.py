@@ -108,26 +108,22 @@ def campus360_navigation(request) -> dict:
     add_group("people", "People", "users", people_items)
 
     # 3. Academics
-    acad_overview = reverse("academics:overview")
     add_group(
         "academics",
         "Academics",
         "building-2",
         [
-            {"label": "Departments", "url": f"{acad_overview}#departments", "match": "/academics/", "match_full": "/academics/#departments"},
-            {"label": "Courses", "url": f"{acad_overview}#courses", "match": "/academics/", "match_full": "/academics/#courses"},
-            {"label": "Subjects", "url": f"{acad_overview}#subjects", "match": "/academics/", "match_full": "/academics/#subjects"},
-            {"label": "Semester", "url": f"{acad_overview}#semester", "match": "/academics/", "match_full": "/academics/#semester"},
+            {"label": "Departments", "url": reverse("academics:departments"), "match": "/academics/departments/"},
+            {"label": "Courses", "url": reverse("academics:courses"), "match": "/academics/courses/"},
+            {"label": "Subjects", "url": reverse("academics:subjects"), "match": "/academics/subjects/"},
+            {"label": "Semester", "url": reverse("academics:semesters"), "match": "/academics/semesters/"},
             {"label": "Timetable", "url": reverse("academics:timetable"), "match": "/academics/timetable/"},
         ],
     )
-    # Mark Academics active on /academics/ root or detail routes even without hash
-    if path.startswith("/academics/") and not path.startswith("/academics/timetable/"):
+    if path.startswith("/academics/"):
         for g in nav_groups:
             if g["key"] == "academics":
                 g["is_active"] = True
-                if g["items"]:
-                    g["items"][0]["active"] = True
 
     # 4. Attendance
     att_items = []

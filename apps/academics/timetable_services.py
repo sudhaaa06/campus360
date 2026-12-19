@@ -1,6 +1,9 @@
 """Timetable RBAC scoping, manual conflict-checked editing, grid rendering, and PDF export."""
+from zoneinfo import ZoneInfo
+
 from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 from fpdf import FPDF
 
 from apps.accounts.models import AdminAuditLog, User
@@ -59,8 +62,15 @@ def scope_timetable_entries_queryset(user: User) -> QuerySet[TimetableEntry]:
     return base.none()
 
 
-def get_active_timetable_config(semester: Semester | None = None, department=None) -> TimetableConfiguration | None:
-    qs = TimetableConfiguration.objects.filter(is_active=True).select_related("semester")
+def get_active_timetable_config(
+    semester: Semester | None = None,
+    department=None,
+    *,
+    published_only: bool = False,
+) -> TimetableConfiguration | None:
+    qs = TimetableConfiguration.objects.filter(is_active=True).select_related("semester", "department")
+    if published_only:
+        qs = qs.filter(is_published=True)
     if semester is not None:
         qs = qs.filter(semester=semester)
     if department is not None:
@@ -218,6 +228,82 @@ def build_timetable_grid(configuration: TimetableConfiguration, entries) -> dict
             }
         )
     return {"period_slots": period_slots, "rows": rows}
+
+
+def build_today_timetable_status(configuration: TimetableConfiguration, entries, *, now_dt=None) -> dict:
+    """Compute Today's Timetable in Asia/Kolkata with live current/next class highlighting & countdown."""
+    ist_tz = ZoneInfo("Asia/Kolkata")
+    now_ist = (now_dt or timezone.now()).astimezone(ist_tz)
+    today_idx = now_ist.weekday()
+    now_time = now_ist.time()
+    today_name = WEEKDAY_LABELS.get(today_idx, now_ist.strftime("%A"))
+    working_days = configuration.normalized_working_days()
+
+    from apps.academics.models import AcademicEvent
+
+    today_date = now_ist.date()
+    holiday = AcademicEvent.objects.filter(
+        is_archived=False,
+        is_holiday=True,
+        start_date__lte=today_date,
+        end_date__gte=today_date,
+    ).first()
+
+    period_slots = configuration.get_period_slots()
+    entry_by_period = {e.period_number: e for e in entries if e.day_of_week == today_idx}
+
+    today_slots = []
+    current_class = None
+    next_class = None
+    remaining_count = 0
+
+    is_working_day = (today_idx in working_days) and (holiday is None)
+    if is_working_day:
+        for slot in period_slots:
+            p = slot["period_number"]
+            s_time = slot["start_time"]
+            e_time = slot["end_time"]
+            entry = entry_by_period.get(p)
+
+            if e_time <= now_time:
+                state = "completed"
+            elif s_time <= now_time < e_time:
+                state = "current"
+            else:
+                state = "upcoming"
+
+            if entry is not None and not slot["is_break"]:
+                if state == "current" and current_class is None:
+                    current_class = {"slot": slot, "entry": entry}
+                elif state == "upcoming":
+                    remaining_count += 1
+                    if next_class is None:
+                        state = "next"
+                        start_dt = now_ist.replace(hour=s_time.hour, minute=s_time.minute, second=0, microsecond=0)
+                        mins = max(1, int((start_dt - now_ist).total_seconds() // 60))
+                        hrs, rem_m = divmod(mins, 60)
+                        countdown = f"Starts in {hrs}h {rem_m}m" if hrs else f"Starts in {rem_m} min{'s' if rem_m != 1 else ''}"
+                        next_class = {"slot": slot, "entry": entry, "countdown": countdown, "minutes": mins}
+
+            today_slots.append(
+                {
+                    **slot,
+                    "entry": entry,
+                    "state": state,
+                }
+            )
+
+    return {
+        "today_date": today_date,
+        "today_name": today_name,
+        "now_time_str": now_ist.strftime("%I:%M %p IST").lstrip("0"),
+        "is_working_day": is_working_day,
+        "holiday": holiday,
+        "today_slots": today_slots,
+        "current_class": current_class,
+        "next_class": next_class,
+        "remaining_classes_count": remaining_count,
+    }
 
 
 def build_timetable_pdf_bytes(*, title: str, subtitle: str, grid: dict) -> bytes:

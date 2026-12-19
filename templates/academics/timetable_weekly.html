@@ -1,7 +1,7 @@
 {% extends "base_dashboard.html" %}
 
 {% block title %}Smart Timetable — Campus360{% endblock %}
-{% block page_title %}Smart Weekly Timetable{% endblock %}
+{% block page_title %}Smart Timetable (Today &amp; Weekly){% endblock %}
 
 {% block breadcrumbs %}
   {% url 'academics:overview' as acad_url %}
@@ -10,34 +10,75 @@
 
 {% block content %}
 <div class="space-y-6">
-  <!-- Controls & OR-Tools Generator Bar -->
-  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+  <!-- Filters & Actions Bar -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 print:hidden">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <form method="get" class="flex flex-wrap items-center gap-2 text-xs">
+        {% if request.user.role != 'STUDENT' %}
         <select name="mode" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
           <option value="section" {% if mode == 'section' %}selected{% endif %}>Class / Section Timetable</option>
           {% if faculty_list %}
           <option value="faculty" {% if mode == 'faculty' %}selected{% endif %}>Faculty Timetable</option>
           {% endif %}
         </select>
+        {% else %}
+          <input type="hidden" name="mode" value="section">
+        {% endif %}
+
+        {% if request.user.is_institutional_admin or request.user.role == 'HOD' %}
+        <select name="department" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.pk }}" {% if selected_department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.code }} — {{ d.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="course" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <option value="">All Courses</option>
+          {% for c in courses %}
+            <option value="{{ c.pk }}" {% if selected_course == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.code }} — {{ c.name }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+
+        {% if academic_years %}
+        <select name="year" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          {% for y in academic_years %}
+            <option value="{{ y.pk }}" {% if selected_year and selected_year.pk == y.pk %}selected{% endif %}>{{ y.label }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+
+        {% if semesters %}
+        <select name="semester" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          {% for sem in semesters %}
+            <option value="{{ sem.pk }}" {% if semester and semester.pk == sem.pk %}selected{% endif %}>{{ sem.name }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+
         {% if mode == 'faculty' and faculty_list %}
           <select name="faculty" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
             {% for f in faculty_list %}<option value="{{ f.pk }}" {% if selected_faculty and selected_faculty.pk == f.pk %}selected{% endif %}>{{ f.employee_id }} — {{ f.user.full_name }}</option>{% endfor %}
           </select>
-        {% elif sections %}
+        {% elif sections and request.user.role != 'STUDENT' %}
           <select name="section" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
             {% for s in sections %}<option value="{{ s.pk }}" {% if selected_section and selected_section.pk == s.pk %}selected{% endif %}>{{ s.name }} ({{ s.course.code }})</option>{% endfor %}
           </select>
         {% endif %}
+
         <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white hover:bg-[#4338CA]">Load</button>
       </form>
 
       <div class="flex flex-wrap items-center gap-2">
         {% if config %}
-        <a href="{% url 'academics:timetable_pdf' %}?mode={{ mode }}{% if mode == 'faculty' and selected_faculty %}&faculty={{ selected_faculty.pk }}{% elif selected_section %}&section={{ selected_section.pk }}{% endif %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+        <a href="{% url 'academics:timetable_pdf' %}?mode={{ mode }}{% if semester %}&semester={{ semester.pk }}{% endif %}{% if selected_year %}&year={{ selected_year.pk }}{% endif %}{% if selected_department %}&department={{ selected_department }}{% endif %}{% if selected_course %}&course={{ selected_course }}{% endif %}{% if mode == 'faculty' and selected_faculty %}&faculty={{ selected_faculty.pk }}{% elif selected_section %}&section={{ selected_section.pk }}{% endif %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
           <i data-lucide="file-down" class="h-4 w-4 text-[#4F46E5]"></i>
-          Export PDF
+          Download PDF
         </a>
+        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+          <i data-lucide="printer" class="h-4 w-4 text-slate-500"></i>
+          Print
+        </button>
         {% endif %}
         {% if can_manage %}
           <a href="{% url 'academics:timetable_setup' %}" class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold dark:border-slate-700">Rooms, Hours &amp; Unavailability</a>
@@ -55,6 +96,13 @@
       </div>
     </div>
 
+    {% if active_student_enrollment %}
+    <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300">
+      <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 font-bold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">Enrolled Section: {{ active_student_enrollment.section.name }}</span>
+      <span>{{ active_student_enrollment.section.course.name }} • {{ active_student_enrollment.semester.name }} ({{ active_student_enrollment.academic_year.label }})</span>
+    </div>
+    {% endif %}
+
     {% if generation_blockers %}
     <div class="mt-4 rounded-xl border border-red-300 bg-red-50 p-4 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
       <p class="font-bold">Timetable Could Not Be Generated — Blocking Constraints:</p>
@@ -65,8 +113,64 @@
     {% endif %}
   </div>
 
-  <!-- Weekly Timetable Grid -->
-  {% if config and grid.rows %}
+  <!-- View 1: Today's Live Timetable (Asia/Kolkata) -->
+  {% if has_timetable and today_status %}
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="font-display text-base font-bold">Today&apos;s Timetable — {{ today_status.today_name }} ({{ today_status.today_date|date:"M d, Y" }})</h2>
+        <p class="text-xs text-slate-500">Local Time: {{ today_status.now_time_str }} • Remaining Classes Today: <strong>{{ today_status.remaining_classes_count }}</strong></p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        {% if today_status.current_class %}
+          <span class="rounded-full bg-emerald-50 px-3 py-1 font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+            Now: {{ today_status.current_class.entry.subject.code }} ({{ today_status.current_class.entry.room.code }})
+          </span>
+        {% endif %}
+        {% if today_status.next_class %}
+          <span class="rounded-full bg-indigo-50 px-3 py-1 font-bold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">
+            Next: {{ today_status.next_class.entry.subject.code }} • {{ today_status.next_class.countdown }}
+          </span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if today_status.is_working_day %}
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {% for slot in today_status.today_slots %}
+      <div class="rounded-xl border p-3.5 text-xs transition {% if slot.state == 'current' %}border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20 dark:bg-emerald-500/10{% elif slot.state == 'next' %}border-[#4F46E5] bg-indigo-50/70 ring-2 ring-[#4F46E5]/20 dark:bg-indigo-500/10{% elif slot.is_break %}border-amber-200 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/10{% elif slot.state == 'completed' %}border-slate-200 bg-slate-50/60 opacity-75 dark:border-slate-800 dark:bg-slate-950/50{% else %}border-slate-200 dark:border-slate-800{% endif %}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold">{{ slot.label }}</span>
+          <span class="rounded-md px-2 py-0.5 text-[10px] font-bold {% if slot.state == 'current' %}bg-emerald-600 text-white{% elif slot.state == 'next' %}bg-[#4F46E5] text-white{% elif slot.state == 'completed' %}bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300{% endif %}">
+            {% if slot.state == 'current' %}Live Now{% elif slot.state == 'next' %}Up Next{% elif slot.state == 'completed' %}Completed{% else %}Scheduled{% endif %}
+          </span>
+        </div>
+        <p class="mt-0.5 text-[11px] text-slate-500">{{ slot.start_str }} – {{ slot.end_str }}</p>
+        {% if slot.is_break %}
+          <p class="mt-2 font-semibold text-amber-700 dark:text-amber-300">{% if slot.is_lunch %}Lunch Break{% else %}Break Period{% endif %}</p>
+        {% elif slot.entry %}
+          <p class="mt-2 font-bold text-slate-900 dark:text-white">{{ slot.entry.subject.code }} — {{ slot.entry.subject.name }}</p>
+          <p class="mt-0.5 text-[11px] text-slate-500">{{ slot.entry.faculty.user.full_name }} • Room {{ slot.entry.room.code }} ({{ slot.entry.subject.get_subject_type_display }})</p>
+        {% else %}
+          <p class="mt-2 text-slate-400">Free Period</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% elif today_status.holiday %}
+      <p class="rounded-xl bg-amber-50 p-4 text-xs font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+        Holiday Today: {{ today_status.holiday.title }}
+      </p>
+    {% else %}
+      <p class="rounded-xl bg-slate-50 p-4 text-xs text-slate-600 dark:bg-slate-950/60 dark:text-slate-400">
+        No regular classes are scheduled for {{ today_status.today_name }}.
+      </p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- View 2: Weekly Timetable Grid -->
+  {% if config and entries and grid.rows %}
   <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
       <div>
@@ -77,7 +181,7 @@
             {{ selected_section.name }} • {{ selected_section.course.name }}
           {% endif %}
         </h2>
-        <p class="text-xs text-slate-500">{{ config.name }} • {{ config.period_duration_minutes }} min periods • Breaks: {{ config.normalized_break_periods|join:", "|default:"None" }}</p>
+        <p class="text-xs text-slate-500">{{ config.name }} • {{ semester.name|default:"" }} • {{ config.period_duration_minutes }} min periods</p>
       </div>
     </div>
 
@@ -105,11 +209,14 @@
               {% elif cell.entries %}
                 {% for e in cell.entries %}
                 <div class="rounded-lg border border-indigo-200 bg-indigo-50/60 p-2 dark:border-indigo-500/30 dark:bg-indigo-500/10">
-                  <p class="font-bold text-[#4F46E5] dark:text-indigo-300">{{ e.subject.code }} — {{ e.room.code }}</p>
+                  <div class="flex items-center justify-between gap-1">
+                    <p class="font-bold text-[#4F46E5] dark:text-indigo-300">{{ e.subject.code }} — {{ e.room.code }}</p>
+                    <span class="rounded bg-white/80 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:bg-slate-900/70 dark:text-slate-300">{{ e.subject.get_subject_type_display }}</span>
+                  </div>
                   <p class="text-[11px] text-slate-700 dark:text-slate-200">{{ e.subject.name|truncatechars:26 }}</p>
                   <p class="mt-0.5 text-[10px] text-slate-500">{{ e.section.name }} • {{ e.faculty.user.full_name }}</p>
                   {% if can_manage %}
-                  <form method="post" action="{% url 'academics:timetable_manual_slot' %}" class="mt-1">
+                  <form method="post" action="{% url 'academics:timetable_manual_slot' %}" class="mt-1 print:hidden">
                     {% csrf_token %}
                     <input type="hidden" name="delete_entry_id" value="{{ e.pk }}">
                     <button type="submit" class="text-[10px] font-semibold text-red-600 hover:underline">Remove</button>
@@ -129,12 +236,12 @@
     </div>
   </div>
   {% else %}
-    {% include "components/_empty_state.html" with empty_title="No timetable configured" empty_desc="Configure working days, period duration, rooms, and run Auto-Generate (OR-Tools)." %}
+    {% include "components/_empty_state.html" with empty_title="Timetable has not been published for this semester yet." empty_desc="Once an authorized administrator configures rooms, schedule slots, and publishes the timetable for this semester, both Today's Timetable and the Weekly Grid appear here." %}
   {% endif %}
 
   <!-- Manual Timetable Editor -->
   {% if can_manage and config %}
-  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 print:hidden">
     <h3 class="mb-3 font-display text-base font-bold">Manual Timetable Slot Editor (Conflict-Checked)</h3>
     <form method="post" action="{% url 'academics:timetable_manual_slot' %}" class="grid gap-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
       {% csrf_token %}

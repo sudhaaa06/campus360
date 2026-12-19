@@ -48,6 +48,7 @@ class TimetableConfigurationForm(forms.ModelForm):
             "period_duration_minutes",
             "break_duration_minutes",
             "start_time",
+            "is_published",
             "is_active",
         ]
         widgets = {"start_time": forms.TimeInput(attrs={"type": "time"})}

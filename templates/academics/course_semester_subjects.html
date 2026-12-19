@@ -1,0 +1,106 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}{{ course.code }} Semester {{ semester_number }} Subjects — Campus360{% endblock %}
+{% block page_title %}{{ course.name }} — Semester {{ semester_number }}{% endblock %}
+
+{% block breadcrumbs %}
+  {% url 'academics:course_detail' course.pk as course_url %}
+  {% include "components/_breadcrumbs.html" with parent_label=course.code parent_url=course_url current_label="Subjects" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Semester Switcher Pills & Filters -->
+  <div class="c360-card rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <a href="{% url 'academics:course_detail' course.pk %}" class="mr-2 inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+          <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i> Back
+        </a>
+        {% for n in semester_range %}
+        <a
+          href="{% url 'academics:course_semester_subjects' course.pk n %}"
+          class="rounded-xl px-3 py-1.5 text-xs font-semibold transition {% if n == semester_number %}bg-[#4F46E5] text-white shadow-sm{% else %}border border-slate-200 text-slate-700 hover:border-[#4F46E5] dark:border-slate-700 dark:text-slate-300{% endif %}"
+        >
+          Sem {{ n }}
+        </a>
+        {% endfor %}
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span class="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold dark:bg-slate-800">{{ subject_rows|length }} Subject{{ subject_rows|length|pluralize }}</span>
+        <span class="rounded-lg bg-indigo-50 px-2.5 py-1 font-semibold text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300">{{ total_credits }} Credits</span>
+        {% if request.user.is_institutional_admin %}
+        <a href="{% url 'academics:subject_create' %}?course={{ course.pk }}&department={{ course.department_id }}&semester_number={{ semester_number }}&next={% url 'academics:course_semester_subjects' course.pk semester_number %}" class="rounded-xl bg-[#4F46E5] px-3.5 py-1.5 font-semibold text-white hover:bg-[#4338CA]">+ Add Subject</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <form method="get" class="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+      <div class="relative">
+        <i data-lucide="search" class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"></i>
+        <input type="search" name="q" value="{{ search_query }}" placeholder="Search subject code or name..." class="w-60 rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 dark:border-slate-700 dark:bg-slate-950">
+      </div>
+      <select name="type" class="rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+        <option value="">All Categories</option>
+        {% for val, label in subject_types %}
+          <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="rounded-xl bg-[#4F46E5] px-4 py-2 font-semibold text-white hover:bg-[#4338CA]">Filter</button>
+      {% if search_query or selected_type %}
+        <a href="{% url 'academics:course_semester_subjects' course.pk semester_number %}" class="rounded-xl border border-slate-300 px-3 py-2 font-semibold dark:border-slate-700">Reset</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- Subject Cards Grid -->
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {% for row in subject_rows %}
+    <div class="c360-card group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#4F46E5] hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+      <div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+            {{ row.subject.code }}
+          </span>
+          <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold {% if row.subject.subject_type == 'LAB' %}bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300{% elif row.subject.subject_type == 'PROJECT' or row.subject.subject_type == 'INTERNSHIP' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300{% else %}bg-indigo-50 text-[#4F46E5] dark:bg-indigo-500/15 dark:text-indigo-300{% endif %}">
+            {{ row.subject.get_subject_type_display }}
+          </span>
+        </div>
+
+        <h3 class="mt-3 font-display text-base font-bold text-slate-900 dark:text-white">
+          <a href="{% url 'academics:subject_detail' row.subject.pk %}" class="hover:text-[#4F46E5] dark:hover:text-indigo-400">
+            {{ row.subject.name }}
+          </a>
+        </h3>
+
+        <div class="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+          <p>Semester {{ row.subject.semester_number }} • <strong class="text-slate-700 dark:text-slate-200">{{ row.subject.credits }} Credits</strong></p>
+          <p>
+            Faculty:
+            {% if row.faculty_names %}
+              <span class="font-medium text-slate-700 dark:text-slate-200">{{ row.faculty_names|join:", " }}</span>
+            {% else %}
+              <span>Not assigned yet</span>
+            {% endif %}
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+        <a href="{% url 'academics:subject_detail' row.subject.pk %}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4F46E5] hover:underline dark:text-indigo-400">
+          View Details <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+        </a>
+        {% if request.user.is_institutional_admin %}
+        <a href="{% url 'academics:subject_edit' row.subject.pk %}?next={% url 'academics:course_semester_subjects' course.pk semester_number %}" class="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold dark:border-slate-700">Edit</a>
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}
+      <div class="sm:col-span-2 lg:col-span-3">
+        {% include "components/_empty_state.html" with empty_title="No subjects configured for this semester" empty_desc="Administrators can add subjects or import a curriculum CSV for this programme and semester." %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
